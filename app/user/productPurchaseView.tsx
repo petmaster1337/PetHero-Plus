@@ -1,3 +1,4 @@
+import { STORE_ENABLED } from '@/constants/featureFlags';
 import { altitudo, Colors } from "@/constants/Constants";
 import { storeDispute } from "@/services/event.service";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -129,30 +130,34 @@ const ProductPurchaseView: React.FC<Props> = () => {
                 <Text style={styles.title}>{product?.name}</Text>
                 <Text style={styles.description}>{product?.description}</Text>
                 <Text style={styles.price}>Price: ${Number(product?.price).toFixed(2)}</Text>
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                    <Text style={[styles.label, { marginRight: 5 }]}>Qty:</Text>
-                    <TextInput
-                        style={styles.input}
-                        keyboardType="numeric"
-                        onChangeText={manageQuantity}
-                        value={quantity}
-                        placeholder="Product quantity "
-                    />
-                </View>
-                {isInCart ? (
-                    <TouchableOpacity 
-                        style={[styles.button, { backgroundColor: Colors.redish }]} 
-                        onPress={() => handleRemoveFromCart(product)}
-                    >
-                        <Text style={styles.buttonText}>Remove From Cart</Text>
-                    </TouchableOpacity>
-                ) : (
-                    <TouchableOpacity 
-                        style={styles.button} 
-                        onPress={() => handleAddToCart( parseInt(quantity))}
-                    >
-                        <Text style={styles.buttonText}>Add To Cart</Text>
-                    </TouchableOpacity>
+                {STORE_ENABLED && (
+                  <>
+                    <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <Text style={[styles.label, { marginRight: 5 }]}>Qty:</Text>
+                        <TextInput
+                            style={styles.input}
+                            keyboardType="numeric"
+                            onChangeText={manageQuantity}
+                            value={quantity}
+                            placeholder="Product quantity "
+                        />
+                    </View>
+                    {isInCart ? (
+                        <TouchableOpacity
+                            style={[styles.button, { backgroundColor: Colors.redish }]}
+                            onPress={() => handleRemoveFromCart(product)}
+                        >
+                            <Text style={styles.buttonText}>Remove From Cart</Text>
+                        </TouchableOpacity>
+                    ) : (
+                        <TouchableOpacity
+                            style={styles.button}
+                            onPress={() => handleAddToCart( parseInt(quantity))}
+                        >
+                            <Text style={styles.buttonText}>Add To Cart</Text>
+                        </TouchableOpacity>
+                    )}
+                  </>
                 )}
             </Card.Content>
         </Card>
@@ -161,9 +166,11 @@ const ProductPurchaseView: React.FC<Props> = () => {
         <TouchableOpacity style={[styles.button, styles.dispute]} onPress={() => onDispute()}>
           <Text style={styles.buttonText}>Dispute</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[styles.button, styles.buyAgain]} onPress={() => onBuyAgain()}>
-          <Text style={styles.buttonText}>Buy Again</Text>
-        </TouchableOpacity>
+        {STORE_ENABLED && (
+          <TouchableOpacity style={[styles.button, styles.buyAgain]} onPress={() => onBuyAgain()}>
+            <Text style={styles.buttonText}>Buy Again</Text>
+          </TouchableOpacity>
+        )}
       </View>
       {disputeDisplay && (
         <View style={{borderWidth: 1, borderRadius: 12, borderColor: Colors.g5, width: '90%', padding: 10, marginTop: 20, marginBottom: 450}}>

@@ -1,3 +1,4 @@
+import { STORE_ENABLED } from '@/constants/featureFlags';
 import { View, StyleSheet, Platform } from 'react-native'
 import TabBarButton from './TabBarButton';
 import { altitudo, Colors, latitudo } from '@/constants/Constants';
@@ -18,7 +19,7 @@ const TabBar = ({ state, descriptors, navigation }: any) => {
               ? options.title
               : route.name;
 
-        if (['_sitemap', '+not-found'].includes(route.name)) return null;
+        if (['_sitemap', '+not-found'].includes(route.name) || (!STORE_ENABLED && route.name === 'petStore')) return null;
 
         const isFocused = state.index === index;
 

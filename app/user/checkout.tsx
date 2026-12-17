@@ -1,3 +1,4 @@
+import StoreRoute from '@/components/StoreRoute';
 import React, { useState, useEffect } from "react";
 import { View, Text, StyleSheet, Alert, Platform, TouchableOpacity, Image } from "react-native";
 import {
@@ -208,4 +209,6 @@ const styles = StyleSheet.create({
   icon: {width: 80, height: 35, borderRadius: 6, backgroundColor: 'black',}
 });
 
-export default CheckoutScreen;
+export default function GuardedCheckoutScreen() {
+  return <StoreRoute><CheckoutScreen /></StoreRoute>;
+}

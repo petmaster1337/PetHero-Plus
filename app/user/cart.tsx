@@ -1,3 +1,4 @@
+import StoreRoute from '@/components/StoreRoute';
 import React, { useState } from 'react';
 import { 
     View, 
@@ -186,4 +187,6 @@ const styles = StyleSheet.create({
     },
 });
 
-export default CartScreen;
+export default function GuardedCartScreen() {
+  return <StoreRoute><CartScreen /></StoreRoute>;
+}

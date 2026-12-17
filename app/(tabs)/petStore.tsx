@@ -1,3 +1,4 @@
+import StoreRoute from '@/components/StoreRoute';
 import React, { useEffect, useState } from 'react';
 import { 
     View, 
@@ -244,4 +245,6 @@ const styles = StyleSheet.create({
 
 });
 
-export default StoreScreen;
+export default function GuardedStoreScreen() {
+  return <StoreRoute><StoreScreen /></StoreRoute>;
+}

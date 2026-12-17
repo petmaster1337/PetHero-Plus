@@ -1,3 +1,4 @@
+import { STORE_ENABLED } from '@/constants/featureFlags';
 import React, { useEffect, useState } from 'react';
 import { View, Text, FlatList, StyleSheet, Image, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider';
@@ -52,11 +53,13 @@ const ConsumptionHistory = () => {
               <Text>Items: {item.numberItems}</Text>
               <Text style={{marginLeft: 20}}>Total: ${item.price.toFixed(2)}</Text>
             </View>
-            <TouchableOpacity
-              onPress={() => buyAgain(item.products)}
-            >
-              <Text style={styles.button}>Buy Again</Text>
-            </TouchableOpacity>
+            {STORE_ENABLED && (
+              <TouchableOpacity
+                onPress={() => buyAgain(item.products)}
+              >
+                <Text style={styles.button}>Buy Again</Text>
+              </TouchableOpacity>
+            )}
         </View>
     );
 
