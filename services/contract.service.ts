@@ -25,13 +25,7 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
     }
     if (!data?.locations?.[0]) return;
 
-    const location = data.locations[0];
-    const { latitude, longitude } = location.coords;
-
-    console.log('[Background GPS] Updated:', latitude, longitude);
-
-    // OPTIONAL: You can directly call your API here if needed
-    // await updateTrackFromBackground(trackId, latitude, longitude);
+    // Background sync is not implemented; never log precise coordinates.
   }
 );
 
