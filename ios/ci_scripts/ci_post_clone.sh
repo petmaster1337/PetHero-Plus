@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+cd "$CI_PRIMARY_REPOSITORY_PATH"
+HOMEBREW_NO_AUTO_UPDATE=1 brew install node@22
+export PATH="$(brew --prefix node@22)/bin:$PATH"
+node --version
+npm --version
+npm ci --ignore-scripts
+echo "export NODE_BINARY=\"$(command -v node)\"" > ios/.xcode.env.local
+cd ios
+pod install --deployment
