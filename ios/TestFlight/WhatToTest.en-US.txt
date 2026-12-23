@@ -1,0 +1,1 @@
+Check the welcome screen and try Explore as a guest before signing in. Browse by city or select All areas. Tap Near me and decline location access, then try a city search again. Check that the product store is hidden. Please report any empty results, loading errors or layout issues and include the device model. Live payments and screening are disabled in this beta.
