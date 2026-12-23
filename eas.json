@@ -13,6 +13,7 @@
     },
     "production": {
       "distribution": "store",
+      "autoIncrement": true,
       "android": {},
       "ios": {
         "simulator": false

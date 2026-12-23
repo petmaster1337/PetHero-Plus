@@ -6,6 +6,7 @@ export PATH="$(brew --prefix node@22)/bin:$PATH"
 node --version
 npm --version
 npm ci --ignore-scripts
+python3 scripts/ios_google.py
 echo "export NODE_BINARY=\"$(command -v node)\"" > ios/.xcode.env.local
 cd ios
 pod install

@@ -3,6 +3,7 @@
   "main": "expo-router/entry",
   "version": "1.0.5",
   "scripts": {
+    "eas-build-post-install": "python3 scripts/ios_google.py",
     "start": "expo start",
     "android": "expo run:android",
     "ios": "expo run:ios",
