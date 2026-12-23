@@ -272,6 +272,17 @@ async function main() {
   user = { _id: 'u' };
   assert.equal(screen('app/(auth)/initial.tsx')().props.href, '/(tabs)');
   pass('authenticated launch');
+  mocks['expo-crypto'] = { randomUUID: () => 'local-test' };
+  const config = mocks['@/config'];
+  const previous = config.STRIPE_KEY;
+  config.STRIPE_KEY = 'non-sandbox';
+  const screening = load('app/hero/PayBCScreen.tsx').default;
+  const blocked = screening({setAccepted: () => {}, setHero: () => {}, setPaid: () => {}});
+  assert(!nodes(blocked).some(x => x.type === 'CardField'));
+  assert(nodes(blocked).some(x => String(x).includes('No payment will be taken')));
+  config.STRIPE_KEY = previous;
+  pass('beta blocks live Checkr checkout before requesting payment');
+
   let hire = screen('app/(tabs)/petHero.tsx');
   press(hire(), 'Sky');
   hire();

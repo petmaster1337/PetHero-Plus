@@ -34,8 +34,9 @@ const PaybackBackgroundCheckScreen = ({
   const [receipt, setReceipt] = useState('');
   const [attempt] = useState(() => randomUUID());
   const lock = useRef(false);
-  const testEnv = !STRIPE_KEY.startsWith('pk_live_');
+  const testEnv = !!STRIPE_KEY?.startsWith('pk_test_');
   useEffect(() => {
+    if (!testEnv) return;
     isPlatformPaySupported({ googlePay: { testEnv } })
       .then(setPlatformAvailable)
       .catch(() => setPlatformAvailable(false));
@@ -50,7 +51,7 @@ const PaybackBackgroundCheckScreen = ({
     Alert.alert('Check your email', 'Follow the invitation from Checkr to complete screening.');
   }
   async function handlePayment(type: 'Card' | 'apple' | 'google') {
-    if (lock.current || !token || !user?._id || !setAccepted) return;
+    if (!testEnv || lock.current || !token || !user?._id || !setAccepted) return;
     if (type === 'Card' && !complete) {
       Alert.alert('Complete your card details');
       return;
@@ -127,6 +128,12 @@ const PaybackBackgroundCheckScreen = ({
     }
   }
   if (!user?._id || !setAccepted) return <Text>Open caregiver registration from Menu.</Text>;
+  if (!testEnv) return (
+    <View style={{ padding: 24, marginTop: 50 }}>
+      <Text style={{ fontSize: 20, fontWeight: '600' }}>Caregiver screening</Text>
+      <Text style={{ marginTop: 12 }}>Screening is unavailable in this beta. No payment will be taken.</Text>
+    </View>
+  );
   if (receipt)
     return (
       <View style={styles.container1}>
