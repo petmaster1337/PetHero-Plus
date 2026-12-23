@@ -1,3 +1,4 @@
+import { amounts, money } from '@/constants/servicePricing';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
@@ -122,7 +123,7 @@ export default function LoginScreen() {
             <Text style={s.subtitle}>Sign in</Text>
             {choice ? (
               <Text style={s.body}>
-                {offerings[choice.service]} with {choice.name} · ${choice.rate.toFixed(2)}
+                {offerings[choice.service]} with {choice.name} · ${money(amounts(choice.rate).total)}
               </Text>
             ) : null}
             <TextInput

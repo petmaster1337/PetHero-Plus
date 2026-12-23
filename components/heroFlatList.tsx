@@ -1,3 +1,4 @@
+import { amounts, money } from '@/constants/servicePricing';
 import { StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { Image } from "expo-image";
 import Icon from "@/components/CustomIcon";
@@ -84,7 +85,7 @@ const HeroFlatList: React.FC<HeroFlatListProps> = ({ hero, buyIt, petType, servi
                 {Data[key].payCycle}
               </Text>
               <Text style={{ lineHeight: altitudo(2), fontFamily: 'mon', fontSize: altitudo(1.5), color: Colors.primary, textAlign: 'right' }}>
-                {serviceSelected.trim()}: ${price}
+                {serviceSelected.trim()}: ${money(amounts(Number(price)).total)} incl. fees
               </Text>
             </View>
           </View>

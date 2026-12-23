@@ -1,3 +1,4 @@
+import { amounts, money } from '@/constants/servicePricing';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -206,7 +207,7 @@ export default function Explore() {
                   <View style={{ flex: 1 }}>
                     <Text style={s.link}>{offerings[k]}</Text>
                     <Text style={s.body}>
-                      ${hero.rates[k]?.toFixed(2)} / {Data[k].payCycle}
+                      ${money(amounts(Number(hero.rates[k])).total)} / {Data[k].payCycle} incl. fees
                     </Text>
                   </View>
                   <Text style={s.link}>{isAuthenticated ? 'Select' : 'Sign in to book'}</Text>

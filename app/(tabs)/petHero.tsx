@@ -1,3 +1,4 @@
+import { amounts, money } from '@/constants/servicePricing';
 import React, { useEffect, useState } from 'react';
 import { Alert, View, Text, StyleSheet, TouchableOpacity, ScrollView, Pressable, Platform, SafeAreaView, TextInput, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -258,7 +259,7 @@ const PetHero = () => {
 
                 <View style={{paddingHorizontal:22,paddingTop:18,gap:10}}>
                   <Text style={ui.title}>Find <Text style={ui.italic}>care.</Text></Text>
-                  {choice ? <View style={[ui.card,ui.between]}><Text style={[ui.body,{flex:1}]}>{offerings[choice.service]} with {choice.name} · ${choice.rate.toFixed(2)}</Text>
+                  {choice ? <View style={[ui.card,ui.between]}><Text style={[ui.body,{flex:1}]}>{offerings[choice.service]} with {choice.name} · ${money(amounts(choice.rate).total)}</Text>
                    <Pressable onPress={()=>{methods.setChoice(null);onPetSelection(null)}} style={ui.center}><Text style={ui.link}>Clear</Text></Pressable></View>:null}
                   <Pressable style={[ui.pill,{backgroundColor:palette.cream}]} onPress={()=>router.push('/(auth)/explore')}><Text style={ui.link}>Browse Heroes by city or near me</Text></Pressable>
                   {!petArray.length?<Pressable style={ui.pill} onPress={()=>router.push('/(modals)/addPet')}><Text style={ui.cta}>Add a pet</Text></Pressable>:null}

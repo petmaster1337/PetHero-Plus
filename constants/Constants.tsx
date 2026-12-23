@@ -27,7 +27,6 @@ export const getDistance = (ctr1: { lat: number; long: number; }, ctr2: { lat: n
 export const SIZE_STATUSBAR = StatusBar.currentHeight;
 const SIZE_HEADER_INITIAL = altitudo(15);
 
-export const PRICE_PERCENTAGE = 0.8; // 80%
 export const TRANSACTION_FEE = 0.04; // 4%
 
 export const Constants = {

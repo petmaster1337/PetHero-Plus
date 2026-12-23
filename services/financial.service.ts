@@ -1,4 +1,3 @@
-import { PRICE_PERCENTAGE } from "@/constants/Constants";
 import { getContractById } from "./event.service";
 import { getPayerById, getReceiverById } from "./product.service";
 
@@ -21,9 +20,9 @@ const getWeekRangeKey = (date: string | number | Date) => {
     return `${sunday.toISOString().split('T')[0]} to ${saturday.toISOString().split('T')[0]}`;
 };
 
-const getUserPaymentData = async (userId: string) => {
-    const buyer = await getPayerById(userId);
-    const seller = await getReceiverById(userId);
+const getUserPaymentData = async (userId: string, token: string) => {
+    const buyer = await getPayerById(userId, token);
+    const seller = await getReceiverById(userId, token);
     const now = new Date();
     const currentSunday = new Date(now);
     currentSunday.setDate(now.getDate() - now.getDay());
@@ -36,12 +35,13 @@ const getUserPaymentData = async (userId: string) => {
     const payments: any[] = [];
 
     for (const item of buyer) {
+        if (item.totalCents != null) item.price = item.totalCents / 100;
         item.earnings = false;
         payments.push(item);
     }
     for (const item of seller) {
         item.earnings = true;
-        item.price *= PRICE_PERCENTAGE;
+        if (item.transferCents != null) item.price = item.transferCents / 100;
         payments.push(item);
     }
 

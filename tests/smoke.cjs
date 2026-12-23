@@ -217,6 +217,16 @@ const find = (n, test) => {
 };
 const press = (n, label) => find(n, (x) => x.props?.onPress && nodes(x).includes(label)).onPress();
 async function main() {
+  const pricing = mocks['@/constants/servicePricing'] = load('constants/servicePricing.ts');
+  for (const [price, software, processing, total] of [[5,50,47,597],[35,350,146,3996],[100,1000,359,11359]]) {
+    const expected = {base: price*100, transfer:price*100, software, processing, total};
+    assert.deepEqual({...pricing.amounts(price)}, expected);
+  }
+  pass('caregiver gets the full quote, software fee and processing gross-up');
+  mocks['@/components/BookingReceipt'] = load('components/BookingReceipt.tsx');
+  const receipt = mocks['@/components/BookingReceipt'].BookingReceipt({price: 35});
+  for (const value of ['35.00','3.50','1.46','39.96']) assert(nodes(receipt).includes(value));
+  pass('receipt shows full caregiver price, software fee, processing and total');
   mocks['@/constants/featureFlags'] = load('constants/featureFlags.ts');
   mocks['@/components/StoreRoute'] = load('components/StoreRoute.tsx');
   assert.equal(require(process.cwd() + '/package.json').main, 'expo-router/entry');
@@ -301,7 +311,7 @@ async function main() {
     if (type === 'apple' || type === 'google') {
       await find(
         view,
-        (x) => x.type === 'Touch' && x.props.style[1].backgroundColor === 'black',
+        (x) => x.type === 'Touch' && x.props.accessibilityLabel === (type === 'apple' ? 'Apple Pay' : 'Google Pay'),
       ).onPress();
       assert.equal(posts.at(-1).paymentMethodId, 'pm_wallet');
       assert.equal(posts.at(-1).type, type);
@@ -314,6 +324,9 @@ async function main() {
       await press(bill(), 'Authorize card');
       assert.equal(posts.at(-1).paymentMethodId, 'pm_card');
     }
+    assert.equal(posts.at(-1).totalCents, 1390);
+    if (type === 'google') assert.equal(methodCalls.at(-1).googlePay.amount, 1390);
+    if (type === 'apple') assert.equal(methodCalls.at(-1).applePay.cartItems[0].amount, '13.90');
     assert.equal(alerts.at(-1), type === 'failed' ? 'Authorization incomplete' : 'Service authorized');
     pass('mock authorization ' + type);
   }

@@ -1,3 +1,4 @@
+import { amounts, money } from '@/constants/servicePricing';
 // FloatingHire.tsx
 import React, { useEffect, useState } from "react";
 import {
@@ -159,7 +160,7 @@ const FloatingHire: React.FC<Props> = ({
         { (targetHero && pet?.type && service) && (
           <View>
             <Text style={{fontSize: 12, color: Colors.primary, textAlign: 'center', marginTop: -25, marginBottom: 30}}>
-              Price: ${ targetHero?.price[0][`${pet?.type}s`][service] }
+              With fees: ${money(amounts(Number(targetHero?.price[0][`${pet?.type}s`][service])).total)}
             </Text>
           </View>
         )}

@@ -1,7 +1,10 @@
+import { BookingReceipt } from '@/components/BookingReceipt';
+import { ui, palette, offerings } from '@/components/CareBrand';
+import { amounts, money } from '@/constants/servicePricing';
 import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity, Image, Platform } from 'react-native'
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { altitudo, latitudo, Colors, TRANSACTION_FEE } from '@/constants/Constants';
+import { altitudo, latitudo, Colors } from '@/constants/Constants';
 import { API_ROOT_URL, STRIPE_KEY } from '@/config';
 
 import {
@@ -34,14 +37,15 @@ const OpenBill = () => {
   const router = useRouter();
   const busy = useRef(false);
   const [authorized, setAuthorized] = useState(false);
-  const testEnv = !STRIPE_KEY?.startsWith('pk_live_');
+  const testEnv = !!STRIPE_KEY?.startsWith('pk_test_');
+  const bill = amounts(price);
   const [ conf, setConf ] = useState<boolean>(confirm === 'true');
   useEffect(() => {
     try {
       const booking = typeof service === 'string' && JSON.parse(service);
       if (!booking?.uid || !booking.contractee?._id || !booking.contractor?._id ||
           !booking.pet?._id || !booking.date?.start || !booking.date?.end ||
-          !['daycare','visit','hotel','walk'].includes(booking.service) || new Date(booking.date.end).getTime() <= new Date(booking.date.start).getTime() || !Number.isFinite(Number(booking.price))) {
+          !['daycare','visit','hotel','walk'].includes(booking.service) || new Date(booking.date.end).getTime() <= new Date(booking.date.start).getTime() || !Number.isFinite(booking.price) || booking.price < 0.5 || booking.price > 870000 || Math.abs(booking.price * 100 - Math.round(booking.price * 100)) > 1e-6) {
         throw new Error();
       }
       setContract(booking);
@@ -86,6 +90,10 @@ const OpenBill = () => {
       Alert.alert('Check booking', 'Please reopen the booking from your account.');
       return;
     }
+    if (!testEnv) {
+      Alert.alert('Payments unavailable', 'Service payments are currently in test mode.');
+      return;
+    }
     if (type === 'card' && !cardInfo) {
       Alert.alert('Check card details', 'Enter a complete card before continuing.');
       return;
@@ -100,11 +108,11 @@ const OpenBill = () => {
         : await createPlatformPayPaymentMethod(type === 'apple' ? {
             applePay: {
               cartItems: [{ paymentType: PlatformPay.PaymentType.Immediate,
-                label: `Pet Hero ${contract.service}`, amount: (price*(1+TRANSACTION_FEE)).toFixed(2) }],
+                label: `Pet Hero ${contract.service}`, amount: money(bill.total) }],
               merchantCountryCode: 'US', currencyCode: 'USD',
             },
           } : {
-            googlePay: { amount: Math.round(100 * price * (1+TRANSACTION_FEE)), testEnv,
+            googlePay: { amount: bill.total, testEnv,
               merchantCountryCode: 'US', currencyCode: 'USD' },
           });
       if (method.error || !method.paymentMethod?.id) {
@@ -118,7 +126,7 @@ const OpenBill = () => {
         body: JSON.stringify({
           uid: `${Math.floor(Math.random() * Math.pow(16, 6)).toString(16)}${Math.floor(Math.random() * Math.pow(16, 6)).toString(16)}`,
           price,
-          totalCents: Math.round(price*100*(1+TRANSACTION_FEE)),
+          totalCents: bill.total,
           currency: "usd",
           payer: user._id,
           receiver: heroUser._id,
@@ -231,7 +239,7 @@ const OpenBill = () => {
 
       {conf ? (
         <View>
-          <Text style={{fontSize: latitudo(6), color:Colors.g2, fontWeight: 'bold', textAlign: 'center', verticalAlign: 'middle', marginTop: altitudo(5)}}>{ `This service price is $${ price.toFixed(2) },\n do you agree with it?` }</Text>
+          <Text style={{fontSize: latitudo(6), color:Colors.g2, fontWeight: 'bold', textAlign: 'center', verticalAlign: 'middle', marginTop: altitudo(5)}}>{ `The new total including fees is $${money(bill.total)},\n do you agree with it?` }</Text>
           <Text style={{fontSize: latitudo(5), fontWeight: 'bold', textAlign: 'center', margin: 10}}>{ justify }</Text>
           <View style={{flexDirection: "row", width: '100%', alignContent: 'center'}}>
             <TouchableOpacity
@@ -260,43 +268,25 @@ const OpenBill = () => {
         </View>
       ) :
       (
-        <SafeAreaProvider style={[styles.container1, {paddingTop: 50, top: -altitudo(5), width: "100%"}]}>
-        <ScrollView contentContainerStyle={{ flexGrow: 1 }} style={[styles.scrollViewBill, {backgroundColor: '#FAFAFA' }]}>
-          <Text style={styles.title}> Authorize Service </Text>
-          <Text style={styles.textTotal} >{ `${serviceName.substring(0, 1).toUpperCase()}${serviceName.substring(1).toLowerCase()}` }</Text>
-          <View style={[styles.receiptLine, {marginTop: 20}]}>
-            <Text>Service: </Text>
-            <Text>${ price.toFixed(2) }</Text> 
-          </View>
-          <View style={styles.receiptLine}>
-            <Text>Transaction Fee:</Text> 
-            <Text>${(price * TRANSACTION_FEE).toFixed(2)}</Text>
-          </View>
-          <View style={styles.receiptLine}>
-            <Text>Total:</Text> 
-            <Text>${(price * (1 + TRANSACTION_FEE)).toFixed(2)}</Text>
-          </View>
-          <Text>Authorize this payment method for billing after your service.</Text>
-          <View style={{ padding: 20}}>
+        <SafeAreaProvider style={ui.screen}>
+        <ScrollView contentContainerStyle={[ui.page, {paddingTop: 52}]}>
+          <Text style={ui.label}>Payment authorization</Text>
+          <Text style={ui.title}>{offerings[serviceName as keyof typeof offerings] || serviceName}</Text>
+          <BookingReceipt price={price} />
+          <Text style={ui.body}>{testEnv ? 'Test mode · No real payment will be taken.' : 'Service payments are currently unavailable.'}</Text>
+          {testEnv && <View style={{ gap: 16 }}>
             <CardField
               postalCodeEnabled={ false }
               placeholders={{ number: "1234 5678 9012 3456" }}
               onCardChange={handleCardChange}
               style={styles.cardField}
             />
-        <View style={styles.buttonContainer}>
-            <View style={styles.buttonOption}>
-              <TouchableOpacity style={[styles.button,{backgroundColor: 'gray'}]}  onPress={canceling}>
-                <Text style={styles.text}>Cancel</Text>
+        <View style={{gap: 10}}>
+              <TouchableOpacity style={ui.pill} onPress={() => handlePayment("card")}>
+                <Text style={ui.cta}>Authorize card</Text>
               </TouchableOpacity>
-            </View>
-            <View style={styles.buttonOption}>
-              <TouchableOpacity style={[styles.button,{backgroundColor: 'blue'}]}  onPress={() => handlePayment("card")}>
-                <Text style={styles.text}>Authorize card</Text>
-              </TouchableOpacity>
-            </View>
                 {platformAvailable && Platform.OS === "ios" && (
-                  <View style={styles.buttonOption}>
+                  <View style={{width: "100%"}}>
                     <TouchableOpacity style={[styles.button,{backgroundColor: 'black'}]}  accessibilityLabel="Apple Pay" onPress={() => handlePayment("apple")}>
                       <Image
                         source={require("@/assets/images/apay.jpg")}
@@ -306,7 +296,7 @@ const OpenBill = () => {
                   </View>
                 )}
                 {platformAvailable && Platform.OS === "android" && (
-                  <View style={styles.buttonOption}>
+                  <View style={{width: "100%"}}>
                     <TouchableOpacity style={[styles.button,{backgroundColor: 'black'}]} accessibilityLabel="Google Pay" onPress={() => handlePayment("google")}>
                       <Image
                         source={require("@/assets/images/gpay.jpg")}
@@ -316,9 +306,10 @@ const OpenBill = () => {
                   </View>
                 )}
         </View>
-
-
-            </View>
+          </View>}
+          <TouchableOpacity style={ui.center} onPress={canceling}>
+            <Text style={ui.link}>Cancel booking</Text>
+          </TouchableOpacity>
         </ScrollView>  
   
         </SafeAreaProvider>  
@@ -329,116 +320,7 @@ const OpenBill = () => {
 
 
 const styles = StyleSheet.create({
-    container1: { padding: 20, flex: 1, color: '#000000', backgroundColor: Colors.g4 },
-  cardField: { height: 50, marginVertical: 20, backgroundColor: Colors.g4 },
-
-  messageHeader: {
-    fontSize: latitudo(4),
-    fontWeight: 'bold',
-    fontFamily: 'mon',
-  },
-  scrollViewBill: {
-    display: 'flex',
-  },
-  receiptLine:{
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    marginHorizontal: '10%', 
-    width: '80%', 
-    marginTop: 5, 
-    borderBottomWidth: 1,
-    borderColor: Colors.g5
-  },
-  title: {
-    marginTop: 100,
-    fontSize: altitudo(2.5),
-    color: Colors.g3,
-    fontFamily: 'mon',
-    fontWeight: 'bold',
-    textAlign: 'center'
-  },
-  textTotal: {
-    marginTop: 25,
-    fontSize: altitudo(4),
-    color: Colors.g3,
-    fontFamily: 'mon',
-    fontWeight: 'bold',
-    textAlign: 'center'
-  },
-  cont1: {
-    flexDirection: 'row',
-    width: '100%',
-    paddingHorizontal: latitudo(2.5),
-    gap: latitudo(5),
-    justifyContent: 'center',
-  },
-
-  startButton: {
-    borderRadius: 10,
-    textAlign: 'center',
-    verticalAlign: 'middle',
-    fontWeight: 'bold',
-    width: latitudo(40),
-    fontSize: latitudo(4),
-    height: 30,
-    backgroundColor: Colors.primary,
-    color: 'white',
-    margin: 'auto',
-    marginTop: 5,
-  },
-
-  pressable1: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressable2: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: latitudo(5),
-    paddingHorizontal: latitudo(3),
-    paddingVertical: altitudo(0.5),
-    gap: latitudo(1),
-    elevation: 3,
-  },
-  avatarCheck: {
-    position: 'absolute',
-    bottom: altitudo(2),
-    flexDirection: 'row',
-    paddingVertical: altitudo(2),
-    justifyContent: 'center',
-    width: latitudo(100),
-    alignItems: 'center',
-    gap: latitudo(2),
-  },
-
-  buttonInfos: {
-    width: latitudo(20),
-    alignItems: 'center',
-    gap: altitudo(0.5),
-  },
-
-  textName: {
-    textAlign: 'center',
-    color: 'black',
-    fontSize: altitudo(1.75),
-    fontFamily: 'mon',
-    flex: 1,
-    textAlignVertical: "top",
-    verticalAlign: "top",
-    marginTop: 10,
-    height: altitudo(25)
-},
-  rotonda: {
-      position: 'relative',
-      zIndex: 10,
-      bottom: -20,
-      alignSelf: 'center',
-      aspectRatio: 1,
-      borderRadius: '100%',
-      borderColor: Colors.bg,
-      backgroundColor: Colors.g4
-  },
+  cardField: { height: 54, backgroundColor: 'white', borderColor: palette.line, borderWidth: 1, borderRadius: 12 },
   buttons: {
     fontSize: latitudo(6), 
     fontWeight: 'bold', 
@@ -451,10 +333,7 @@ const styles = StyleSheet.create({
     margin: 'auto'
   },
 
-  buttonContainer: { flexDirection: "column", justifyContent: "space-between", marginTop: 20 },
-  buttonOption: {marginTop: 6, flexDirection: "row", width: '100%'},
-  button: {width: '100%', height: 45, marginTop: 10, paddingTop: 5, flexDirection: 'row', elevation:4, borderRadius: 8, fontSize: 32},
-  text: {fontSize: 18, textShadowColor: 'black', textAlign: 'center', width: '100%', fontWeight: 'bold', color: 'white', paddingTop: 5},
+  button: {width: '100%', height: 50, alignItems: 'center', justifyContent: 'center', borderRadius: 24},
   icon: {width: 80, height: 35, borderRadius: 6, backgroundColor: 'black',}
 })
 

@@ -64,9 +64,9 @@ const BASE_URL = `${API_ROOT_URL}product`;
     }
   }
   
-  export const getReceiverById = async (id: string) => {
+  export const getReceiverById = async (id: string, token: string) => {
     try {
-        const response = await axios.get(`${ API_ROOT_URL }payment/receiver/${id}?ts=${Date.now()}`);
+        const response = await axios.get(`${ API_ROOT_URL }payment/receiver/${id}?ts=${Date.now()}`, {headers:{Authorization: 'Bearer ' + token}});
         return response.data;
       } catch (error) {
         console.log('Error receivers:', error);
@@ -75,9 +75,9 @@ const BASE_URL = `${API_ROOT_URL}product`;
   
   }
 
-  export const getPayerById = async (id: string) => {
+  export const getPayerById = async (id: string, token: string) => {
     try {
-        const response = await axios.get(`${ API_ROOT_URL }payment/payer/${id}?ts=${Date.now()}`);
+        const response = await axios.get(`${ API_ROOT_URL }payment/payer/${id}?ts=${Date.now()}`, {headers:{Authorization: 'Bearer ' + token}});
         return response.data;
       } catch (error) {
         console.log('Error payers:', error);

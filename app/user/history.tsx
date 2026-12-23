@@ -13,7 +13,7 @@ const ServiceHistory = () => {
   const [ groupedPayments, setGroupedPayments ] = useState<{ [key: string]: any[] }>({});
   const [ loading, setLoading ] = useState(true);
   const [ map, setMap ] = useState(new Map());
-  const { user } = useAuth();
+  const { user, token } = useAuth();
   const router = useRouter();
   const contractMap = new Map();
   let temporary: any;
@@ -23,9 +23,10 @@ const ServiceHistory = () => {
 
   const fetchHistory = async () => {
     if (user) {
-      const buyer = await getPayerById(String(user._id));
-      const seller = await getReceiverById(String(user._id));
-      const all = buyer.concat(seller);
+      const buyer = await getPayerById(String(user._id), token);
+      const seller = await getReceiverById(String(user._id), token);
+      const all = buyer.map((item:any) => ({...item, price:item.totalCents == null ? item.price : item.totalCents/100}))
+        .concat(seller.map((item:any) => ({...item, price:item.transferCents == null ? item.price : item.transferCents/100})));
       const grouped = await groupPaymentsByMonth(all);
       setGroupedPayments(grouped);
       setLoading(false);

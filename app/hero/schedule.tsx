@@ -1,8 +1,10 @@
+import { BookingReceipt } from '@/components/BookingReceipt';
+import { ui } from '@/components/CareBrand';
 import { API_ROOT_URL } from '@/config';
 import { altitudo, Colors, latitudo } from '@/constants/Constants';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { ScrollView, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { Image } from 'expo-image';
 import { useAuth } from '@/providers/AuthProvider'
 import { TextInput } from 'react-native-gesture-handler'
@@ -20,14 +22,7 @@ const HeroSchedule = () => {
     const router = useRouter();
 
 
-    useEffect(() => {
-
-    }, []);
-
-    useEffect(() => {
-        if (petType === 'dog') petType = 'dogs';
-        if (petType === 'cat') petType = 'cats';
-    }, [])
+    const species = petType === 'dog' || petType === 'cat' ? petType + 's' : String(petType);
 
     const serv = `${serviceSelected}`.trim() as keyof typeof Data;
     let periodicity = () => {
@@ -43,6 +38,13 @@ const HeroSchedule = () => {
     endServiceDate.setTime(endServiceDate.getTime() + calcTime(parseInt(`${size}`)));
     
     const hero = item ? JSON.parse(`${item}`) : {}
+
+    const rate = Number(hero?.price?.[0]?.[species]?.[serv]);
+    const units = Number(size);
+    const quote = Math.round(rate * 100) * units / 100;
+    if (!Number.isSafeInteger(units) || units < 1 || !Number.isFinite(quote) || quote < 0.50 || quote > 870000)
+        return <Text>Choose a valid service and duration.</Text>;
+
 
     const generateUid = () => {
         const time = Number(new Date().getTime());
@@ -68,7 +70,7 @@ const HeroSchedule = () => {
                 },
                 contractedAt: new Date(),
                 description,
-                price: hero.price[0][`${petType}`.trim()][`${serviceSelected}`.trim()] * parseInt(`${size}`)
+                price: quote
             }
             const heroUser = await getUserByUid(hero?.uid);
             await addAttention(token, heroUser?._id, 'request', 'hero/accept', {
@@ -89,12 +91,12 @@ const HeroSchedule = () => {
     }
 
     return (
-        <View style={{ flex: 1, justifyContent: 'flex-start', marginTop: latitudo(5), gap: altitudo(2) }}>
+        <ScrollView style={ui.screen} contentContainerStyle={{ paddingVertical: 40, gap: 15 }}>
             <Text style={[styles.textDefault, { fontSize: altitudo(6), color: Colors.g1 }]}>
                 Scheduling
             </Text>
             <Text style={[styles.textDefault,{ fontSize: altitudo(4), color: Colors.g3 }]}>
-                {`${petType}`.substring(0, `${petType}`.length - 1)} {`${serviceSelected}`.trim()}
+                {species.slice(0,-1)} {`${serviceSelected}`.trim()}
             </Text>
             <Text style={[styles.textDefault,{ fontSize: altitudo(2), color: Colors.g3 }]}>
             {size}{Number(size) === 1 ? ` ${periodicity()}`: ` ${periodicity()}s`}
@@ -114,7 +116,8 @@ const HeroSchedule = () => {
                 {`In ${serviceDate.toLocaleString()}`}
             </Text>
 
-            <Text style={{marginLeft: latitudo(5), marginBottom: -15, fontWeight: 'bold', color:'#888'}}>Extra Instructions:</Text>
+            <View style={{marginHorizontal: 22}}><BookingReceipt price={quote} estimate /></View>
+            <Text style={{marginLeft: latitudo(5), marginBottom: 0, fontWeight: 'bold', color:'#888'}}>Extra Instructions:</Text>
             <TextInput
                 numberOfLines={3}
                 value={description}
@@ -127,25 +130,20 @@ const HeroSchedule = () => {
         <View style={{flexDirection: 'row'}}>
         <TouchableOpacity 
         onPress={goBack}
-        style={{width: latitudo(40), height: altitudo(5), backgroundColor: Colors.primary, borderRadius: 10, margin: 'auto', marginTop: -10}}
+        style={{width: latitudo(40), height: altitudo(5), backgroundColor: '#151513', borderRadius: 26, margin: 'auto', marginTop: 10}}
         >
             <Text style={{fontFamily: 'mon-b', fontSize: latitudo(5), height: '100%', fontWeight: 'bold', color: 'white', textAlign: 'center', verticalAlign:'middle'}}>Cancel</Text>
         </TouchableOpacity>
 
         <TouchableOpacity 
         onPress={sendRequest}
-        style={{width: latitudo(40), height: altitudo(5), backgroundColor: Colors.primary, borderRadius: 10, margin: 'auto', marginTop: -10}}
+        style={{width: latitudo(40), height: altitudo(5), backgroundColor: '#151513', borderRadius: 26, margin: 'auto', marginTop: 10}}
         >
             <Text style={{fontFamily: 'mon-b', fontSize: latitudo(5), height: '100%', fontWeight: 'bold', color: 'white', textAlign: 'center', verticalAlign:'middle'}}>Confirm</Text>
         </TouchableOpacity>
 
         </View>
-        <View
-        style={{backgroundColor: Colors.primary, position: "absolute", bottom: 0, height: altitudo(8),width: '100%', zIndex: 999999}}
-        >
-        </View>
-
-        </View>
+        </ScrollView>
     )
 }
 
@@ -161,7 +159,7 @@ const styles = StyleSheet.create({
     textDefault: {
         fontFamily: 'mon-b', 
         textAlign: 'center', 
-        marginBottom: -20,
+        marginBottom: 0,
     },
     textInput: {
         borderWidth: 1, 

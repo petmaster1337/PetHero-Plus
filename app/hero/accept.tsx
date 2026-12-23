@@ -1,8 +1,8 @@
 import { API_ROOT_URL } from '@/config';
-import { altitudo, Colors, latitudo, PRICE_PERCENTAGE } from '@/constants/Constants';
+import { altitudo, Colors, latitudo } from '@/constants/Constants';
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { Alert, View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useAuth } from '@/providers/AuthProvider'
 import { ScrollView, TextInput } from 'react-native-gesture-handler'
 import { getUserByHeroId, getUserByUid } from '@/services/user.service';
@@ -23,7 +23,7 @@ const HeroAccept = () => {
     const sharedHeight = useSharedValue(changePriceVisible ?  350: 40);
     const contractorObj = JSON.parse(`${contractor}`);
     const contractObj = JSON.parse(`${contract}`);
-    const [ price, setPrice ] = useState<string>(String(Number(contractObj?.price) * (PRICE_PERCENTAGE)));
+    const [ price, setPrice ] = useState<string>(String(Number(contractObj?.price)));
     const router = useRouter();
     
     useEffect(() => {
@@ -32,7 +32,7 @@ const HeroAccept = () => {
             setPetInfo(pet);    
         }
         const populatePrice = async () => {
-            setPrice(String(Number(contractObj.price) * PRICE_PERCENTAGE));
+            setPrice(String(Number(contractObj.price)));
         }
         populatePet();
         populatePrice();
@@ -133,7 +133,13 @@ const HeroAccept = () => {
                await methods.sendReminder(contractorObj?._id, {contract: data, subject: 'reminder'});
 
             } else if (accept && changedPrice) {
-                newContract.price = (Number(price) / PRICE_PERCENTAGE);
+                const requested = Number(price.trim());
+                if (!Number.isFinite(requested) || requested < 0.50 || requested > 870000 ||
+                    Math.abs(requested * 100 - Math.round(requested * 100)) > 1e-6) {
+                    Alert.alert('Check your rate', 'Enter a valid USD amount with up to two decimal places.');
+                    return;
+                }
+                newContract.price = requested;
                 const data = {
                     service: JSON.stringify(newContract), 
                     hero: JSON.stringify(user), 
@@ -204,7 +210,7 @@ const HeroAccept = () => {
                     {`${getSize()} ${getSize() === 1 ? periodicity() : periodicity() + 's'}`}
                 </Text>
                 <Text style={[styles.textDefault,{ fontSize: altitudo(2), color: Colors.g3 }]}>
-                    With {petInfo?.name} for ${ Number(price).toFixed(2) }?
+                    With {petInfo?.name} · You receive ${ Number(price).toFixed(2) }?
                 </Text>
                 <View style={{ flexDirection: 'row', alignItems: 'center', width: '100%' }}>
                 <View style={{width: '100%', margin: 'auto', alignItems: 'center'}}>
