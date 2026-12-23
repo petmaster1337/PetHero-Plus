@@ -1,5 +1,6 @@
 import { API_ROOT_URL } from '@/config';
 import axios from 'axios';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const BASE_URL = `${API_ROOT_URL}heroes`;
 
@@ -59,8 +60,8 @@ export const createHero = async (heroData: any) => {
 
 export const updateHero = async (id: string, heroData: any) => {
   try {
-    const response = await axios.put(`${BASE_URL}/${id}`, heroData);
-    console.log('UPDATE HERO', response)
+    const response = await axios.put(`${BASE_URL}/${id}`, heroData,{headers:{Authorization:'Bearer '+await AsyncStorage.getItem('token')}});
+
     return response.data;
   } catch (error) {
     console.log(`Error updating hero with ID ${id}:`, error);

@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { getMessages, getServices, getPriceTypes } from '@/services/event.service';
 import { getHeroByUser, getNearestHeroes } from '@/services/hero.service';
-import backgroundService from '@/services/background.service';
+
 
 export const usePolling = (user: any, token: string, pets: any) => {
   const [neighbors, setNeighbors] = useState<any>([]);
@@ -34,10 +34,11 @@ export const usePolling = (user: any, token: string, pets: any) => {
   };
 
   useEffect(() => {
+    if (!user) { setNeighbors([]); return; }
     if (user) {
       (async (user) => {
         if (!hero) {
-          const thisHero = await getHeroByUser(user);
+          const thisHero = await getHeroByUser(user).catch(()=>null);
           setHero(thisHero);
         }  
         setTimeout(() => {
@@ -56,7 +57,7 @@ export const usePolling = (user: any, token: string, pets: any) => {
   }
 
   const manageServicesAndMessages = async() => {
-    if (services.contractee.length === 0 && services.contractee.length === 0) {
+    if (services.contractor.length === 0 && services.contractee.length === 0) {
       await updateServices(true);
       await updateServices(false);
       checkServicesAgain()

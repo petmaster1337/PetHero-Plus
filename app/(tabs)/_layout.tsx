@@ -1,9 +1,12 @@
-import { Tabs } from 'expo-router'
+import { STORE_ENABLED } from '@/constants/featureFlags';
+import { useAuth } from '@/providers/AuthProvider';
+import { Redirect,Tabs } from 'expo-router'
 import TabBar from '@/components/tabbar/TabBar';
 import React from "react";
 
 const LayoutTabs = () => {
 
+  if (!useAuth().isAuthenticated) return <Redirect href="/(auth)/loginScreen"/>;
   return (
     <Tabs
       tabBar={(props: any) => <TabBar {...props} />}
@@ -20,7 +23,7 @@ const LayoutTabs = () => {
     <Tabs.Screen
         name='petHero'
         options={{
-          tabBarLabel: 'Hire',
+          tabBarLabel: 'Care',
         }}
       /> 
 
@@ -28,6 +31,7 @@ const LayoutTabs = () => {
         name='petStore'
         options={{
           tabBarLabel: 'Store',
+          href: STORE_ENABLED ? undefined : null,
         }}
       />
 

@@ -1,3 +1,4 @@
+import { STORE_ENABLED } from '@/constants/featureFlags';
 import { Stack, useRouter } from 'expo-router'
 import { Text, TouchableOpacity, View } from 'react-native'
 import React from "react";
@@ -34,16 +35,19 @@ const LayoutUser = () => {
           />                
           <Stack.Screen name='history' 
           options={{
-            header: () => <SetHeader title="Purchase History" style={{marginTop: 0}} />,
+            header: () => <SetHeader title={STORE_ENABLED ? 'Purchase History' : 'Service History'} style={{marginTop: 0}} />,
           }}
         />              
+          <Stack.Screen name='consumptionHistory' options={{ headerShown: STORE_ENABLED }} />
           <Stack.Screen name='checkout' 
             options={{
+            headerShown: STORE_ENABLED,
             header: () => <SetHeader title="Checkout" style={{marginTop: 0}} />,
           }}
         />
           <Stack.Screen name='cart' 
             options={{
+            headerShown: STORE_ENABLED,
             header: () => <SetHeader title="Shopping Cart" style={{marginTop: 0}} />,
           }}
         />
@@ -80,6 +84,7 @@ const LayoutUser = () => {
           />
           <Stack.Screen name='productPurchaseView'
             options={{
+            headerShown: STORE_ENABLED,
               header: () => <SetHeader title="Purchase Detail" style={{marginTop: 0}} />,
             }}
           />              

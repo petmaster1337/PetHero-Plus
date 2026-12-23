@@ -68,11 +68,11 @@ const ServiceList: React.FC = () => {
   }
     
   return (
-  <View style={{width: '100%', height: 280, marginBottom: 100}}>
+  <View style={{width: '100%', minHeight: 65, maxHeight: 330}}>
     <ScrollView nestedScrollEnabled={true} style={[{ marginTop: 2, width: '100%'}]}>
       {list.length === 0 ? (
         <Text style={styles.noService}>
-          Sadly, there is nothing happening now!
+          No bookings to show yet.
         </Text>
       ) : (
         list.map((item, index) => (
@@ -89,7 +89,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     fontSize: latitudo(5),
     fontWeight: 'bold',
-    marginTop: altitudo(15),
+    marginTop: 20,
     color: Colors.g2,
   },
 });

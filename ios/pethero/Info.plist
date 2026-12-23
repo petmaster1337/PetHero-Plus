@@ -7,7 +7,7 @@
     <key>CFBundleDevelopmentRegion</key>
     <string>$(DEVELOPMENT_LANGUAGE)</string>
     <key>CFBundleDisplayName</key>
-    <string>pethero</string>
+    <string>PetHero Plus</string>
     <key>CFBundleExecutable</key>
     <string>$(EXECUTABLE_NAME)</string>
     <key>CFBundleIdentifier</key>
@@ -55,12 +55,8 @@
     </dict>
     <key>NSCameraUsageDescription</key>
     <string>PetHero uses the camera so you can take profile, pet, and listing photos to upload to your account.</string>
-    <key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-    <string>PetHero uses your location during an active pet service to track the service route, support pickups and drop-offs, and share real-time trip progress even if the app is in the background.</string>
-    <key>NSLocationAlwaysUsageDescription</key>
-    <string>PetHero uses your location during an active pet service to track the service route, support pickups and drop-offs, and share real-time trip progress even if the app is in the background.</string>
     <key>NSLocationWhenInUseUsageDescription</key>
-    <string>PetHero uses your location while the app is open to show nearby caregivers, start service check-ins, and autofill pickup or service addresses.</string>
+    <string>Tap Near me to see caregivers within 25 miles. During a walk, PetHero can share the route with the pet owner while the app is open. You can also search by city without location access.</string>
     <key>NSMicrophoneUsageDescription</key>
     <string>PetHero uses the microphone only when you record videos in the app.</string>
     <key>NSPhotoLibraryAddUsageDescription</key>
@@ -76,7 +72,6 @@
     <key>UIBackgroundModes</key>
     <array>
       <string>remote-notification</string>
-      <string>location</string>
       <string>fetch</string>
     </array>
     <key>UILaunchStoryboardName</key>

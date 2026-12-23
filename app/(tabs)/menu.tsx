@@ -102,10 +102,10 @@ const menu = () => {
                 console.log('Account deleted successfully');
                 logout();
                 } else {
-                console.log('Failed to delete account');
+                Alert.alert('Account not deleted','Please try again later.');
                 }
             } catch (err) {
-                console.log('Error deleting account:', err);
+                Alert.alert('Account not deleted','Check your connection and try again.');
             }
             },
         },
@@ -280,7 +280,7 @@ const menu = () => {
                     onPress={removeAccount}
                 >
                     <View style={styles.itemLine}>
-                        <Text style={[styles.itemText, {color: Colors.red}]}>Remove Account</Text>
+                        <Text style={[styles.itemText, {color: Colors.red}]}>Delete Account</Text>
                     </View>
                 </TouchableOpacity>
             </ScrollView>

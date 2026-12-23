@@ -52,7 +52,7 @@ export const login = async (email: string, password: string) => {
       throw new Error('Login failed: Invalid response');
     }
   } catch (error) {
-    console.log('Error during login:', error);
+
     throw error;
   }
 };
@@ -120,7 +120,7 @@ export const getUpdatePassToken = async (email: string, token: string) => {
       throw new Error('Login failed: Invalid response');
     }
   } catch (error) {
-    console.log('Error during login:', error);
+
     throw error;
   }
 }

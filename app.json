@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "pethero",
+    "name": "PetHero Plus",
     "slug": "pethero",
     "owner": "petmaster",
     "version": "1.0.5",
@@ -48,7 +48,7 @@
         {
           "photosPermission": "PetHero lets you select and upload profile, pet, and listing photos from your photo library. We only access the photos you choose.",
           "savePhotosPermission": "PetHero saves photos to your library only when you choose to save an edited image.",
-          "isAccessMediaLocationEnabled": true
+          "isAccessMediaLocationEnabled": false
         }
       ],
       [
@@ -61,16 +61,18 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "PetHero uses your location while the app is open to show nearby caregivers, start service check-ins, and autofill pickup or service addresses.",
-          "locationAlwaysAndWhenInUsePermission": "PetHero uses your location during an active pet service to track the service route, support pickups and drop-offs, and share real-time trip progress even if the app is in the background.",
-          "locationAlwaysPermission": "PetHero uses your location during an active pet service to track the service route, support pickups and drop-offs, and share real-time trip progress even if the app is in the background.",
-          "isIosBackgroundLocationEnabled": true,
-          "isAndroidBackgroundLocationEnabled": true
+          "locationWhenInUsePermission": "Tap Near me to see caregivers within 25 miles. During a walk, PetHero can share the route with the pet owner while the app is open. You can also search by city without location access.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "isIosBackgroundLocationEnabled": false,
+          "isAndroidBackgroundLocationEnabled": false,
+          "isAndroidForegroundServiceEnabled": false
         }
       ],
       "expo-font",
       "expo-video",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true
@@ -87,20 +89,10 @@
       "package": "com.pethero.pethero",
       "permissions": [
         "android.permission.RECORD_AUDIO",
-        "android.permission.READ_EXTERNAL_STORAGE",
-        "android.permission.WRITE_EXTERNAL_STORAGE",
         "android.permission.POST_NOTIFICATIONS",
         "android.permission.CAMERA",
         "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_MEDIA_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.ACCESS_BACKGROUND_LOCATION",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
-        "android.permission.READ_MEDIA_IMAGES",
-        "android.permission.READ_MEDIA_VIDEO",
-        "android.permission.READ_MEDIA_AUDIO",
-        "android.permission.FOREGROUND_SERVICE_LOCATION"
+        "android.permission.ACCESS_COARSE_LOCATION"
       ],
       "intentFilters": [
         {
@@ -115,6 +107,18 @@
             "DEFAULT"
           ]
         }
+      ],
+      "blockedPermissions": [
+        "android.permission.ACCESS_MEDIA_LOCATION",
+        "android.permission.ACCESS_BACKGROUND_LOCATION",
+        "android.permission.FOREGROUND_SERVICE_LOCATION",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VIDEO",
+        "android.permission.READ_MEDIA_AUDIO",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED"
       ]
     },
     "ios": {
@@ -124,21 +128,19 @@
       ],
       "infoPlist": {
         "UIBackgroundModes": [
-          "remote-notification",
-          "location"
+          "remote-notification"
         ],
         "ITSAppUsesNonExemptEncryption": false,
         "NSCameraUsageDescription": "PetHero uses the camera so you can take profile, pet, and listing photos to upload to your account.",
         "NSPhotoLibraryUsageDescription": "PetHero lets you select and upload profile, pet, and listing photos from your photo library. We only access the photos you choose.",
         "NSPhotoLibraryAddUsageDescription": "PetHero saves photos to your library only when you choose to save an edited image.",
-        "NSLocationWhenInUseUsageDescription": "PetHero uses your location while the app is open to show nearby caregivers, start service check-ins, and autofill pickup or service addresses.",
-        "NSLocationAlwaysAndWhenInUseUsageDescription": "PetHero uses your location during an active pet service to track the service route, support pickups and drop-offs, and share real-time trip progress even if the app is in the background.",
-        "NSLocationAlwaysUsageDescription": "PetHero uses your location during an active pet service to track the service route, support pickups and drop-offs, and share real-time trip progress even if the app is in the background.",
+        "NSLocationWhenInUseUsageDescription": "Tap Near me to see caregivers within 25 miles. During a walk, PetHero can share the route with the pet owner while the app is open. You can also search by city without location access.",
         "NSMicrophoneUsageDescription": "PetHero uses the microphone only when you record videos in the app."
       },
       "entitlements": {
         "aps-environment": "production"
-      }
+      },
+      "usesAppleSignIn": true
     }
   }
 }

@@ -16,7 +16,9 @@ import { LogBox } from 'react-native';
 
 LogBox.ignoreAllLogs(true);
 
+import type {Choice} from '@/services/directory';
 type Auth = {
+  choice: Choice | null;
   session: SessionProps;
   //location: { latitude: number, longitude: number };
   neighbors: any;
@@ -41,10 +43,11 @@ type Auth = {
 const AuthContext = createContext<Auth | undefined>(undefined);
 
 export default function AuthProvider({ children }: Readonly<{ children: React.ReactNode }>) {
-  const { session, token, setToken, user, setUser, pets, setPets, updateSession } = useSession();
+  const [choice,setChoice] = React.useState<Choice|null>(null);
+  const { restoring, session, token, setToken, user, setUser, pets, setPets, updateSession } = useSession();
   // const location = useLocation();
   const { neighbors, messages, setMessages, services, setServices, priceTypes, hero, setHero, updateMessages, updateServices, updateSpecificContract, workingOn } = usePolling(user, token, pets);
-  const isAuthenticated = (typeof session?.user !== 'undefined' ) || false;
+  const isAuthenticated = Boolean(user?._id && token);
   const { expoPushToken, notification, registerForPushNotificationsAsync, sendPushNotification, showNotification } = useNotification();
   const { attention, setAttention, getCurrentAttention, addCurrentAttention, deleteAttention, setImune } = useAttention(token, user);
   const {       
@@ -65,15 +68,19 @@ export default function AuthProvider({ children }: Readonly<{ children: React.Re
     tracks
   } = useWebSocket(user, setMessages, messages, getCurrentAttention, services, setServices, hero, token );
   const logOut = async () => {
-    await AsyncStorage.clear();
-    updateSession({});
+    setChoice(null);
+    await AsyncStorage.multiRemove(['user','token','pets']);
+    setServices({contractee:[],contractor:[]});
+    setMessages({sender:[],receiver:[]});
     setToken('');
     setUser(null);
+    setPets([]);
+    setHero(null);
   };
   const router = useRouter();
 
   const methods = {
-    updateSession,
+    updateSession, setChoice,
     logOut,
     setToken,
     setPets,
@@ -126,8 +133,8 @@ export default function AuthProvider({ children }: Readonly<{ children: React.Re
     const updateNotification = () => {
         return new Promise(resolve => {
             try {
-            if (expoPushToken !== user?.notification) {
-                methods.updateUser(user._id, { ...user, notification: expoPushToken });
+            if (user?._id && expoPushToken && expoPushToken !== user.notification) {
+                updateUser(user._id, { ...user, notification: expoPushToken });
             }
             resolve(true);
             } catch (error) {
@@ -145,7 +152,7 @@ export default function AuthProvider({ children }: Readonly<{ children: React.Re
 
 if (incomingCall && user) {
     router.push({pathname:'/message/fileScreen', params: {other: JSON.stringify(incomingCall), filename, goBack: JSON.stringify(goBack)}});
-  } else if (!isAuthenticated) {
+  } else if (restoring) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: altitudo(2) }}>
         <ActivityIndicator color={Colors.primary} size={altitudo(12)} />
@@ -164,7 +171,7 @@ if (incomingCall && user) {
   }
 
   return (
-    <AuthContext.Provider value={{session,  priceTypes, token,  expoPushToken, isAuthenticated, isConnected,  methods, user, hero, pets, attention, neighbors, messages, services, notification, incomingCall, workingOn, tracks}}>
+    <AuthContext.Provider value={{choice, session,  priceTypes, token,  expoPushToken, isAuthenticated, isConnected,  methods, user, hero, pets, attention, neighbors, messages, services, notification, incomingCall, workingOn, tracks}}>
       {children}
     </AuthContext.Provider>
   );

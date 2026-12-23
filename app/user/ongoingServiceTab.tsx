@@ -140,7 +140,7 @@ const styles = StyleSheet.create({
         width: '95%',
         borderRadius: 20, 
         flexDirection: 'row',
-        transitionDuration: '2s',
+
         height: 170,
         overflow: 'hidden',
     },

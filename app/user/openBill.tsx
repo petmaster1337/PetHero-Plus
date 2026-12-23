@@ -1,20 +1,17 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { View, Text, StyleSheet, ScrollView, Alert, TouchableOpacity, Image, Platform } from 'react-native'
 import { useRouter, useLocalSearchParams } from 'expo-router';
 import { altitudo, latitudo, Colors, TRANSACTION_FEE } from '@/constants/Constants';
 import { API_ROOT_URL, STRIPE_KEY } from '@/config';
 
-// @ts-ignore
 import {
-  useStripe,
+  handleNextActionForSetup,
   CardField,
   StripeProvider,
-  CardFieldProps,
   isPlatformPaySupported,
   createPaymentMethod,
-  confirmPlatformPayPayment,
+  createPlatformPayPaymentMethod,
   PlatformPay,
-  confirmPayment,
 } from "@stripe/stripe-react-native";
 import { Data } from '@/constants/Services';
 import { removeAttention } from '@/services/attention.service';
@@ -25,30 +22,37 @@ import { updateContract } from '@/services/event.service';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 const OpenBill = () => {
-  const [ cardInfo, setCardInfo] = useState<CardFieldProps | null>(null);
+  const [ cardInfo, setCardInfo] = useState(false);
   const [ price, setPrice ] = useState<number>(0);
   const [ serviceName, setServiceName ] = useState<string>('');
   const [ accept, setAccept ] = useState<boolean>(true);
   const [ contract, setContract] = useState<any>();
   const [ platformAvailable, setPlatformAvailable] = useState<boolean>(false);
   const { user, methods, token } = useAuth();
-  const { service, hero, pet, contractor, confirm, justify } = useLocalSearchParams();
+  const { service, pet, confirm, justify } = useLocalSearchParams();
   
   const router = useRouter();
-  const { confirmSetupIntent, confirmPlatformPaySetupIntent } = useStripe();
-  // const { confirmPayment } = useStripe();
-  const [ conf, setConf ] = useState<boolean>(Boolean(`${confirm}`) || false);
-  let serviceObj: any = {};
-
+  const busy = useRef(false);
+  const [authorized, setAuthorized] = useState(false);
+  const testEnv = !STRIPE_KEY?.startsWith('pk_live_');
+  const [ conf, setConf ] = useState<boolean>(confirm === 'true');
   useEffect(() => {
-
-    serviceObj = JSON.parse(`${ service }`);
-
-    setContract(serviceObj);
-    setPrice(serviceObj.price);
-    setServiceName(serviceObj.service);
-
-  }, [service, hero, pet, contractor]);
+    try {
+      const booking = typeof service === 'string' && JSON.parse(service);
+      if (!booking?.uid || !booking.contractee?._id || !booking.contractor?._id ||
+          !booking.pet?._id || !booking.date?.start || !booking.date?.end ||
+          !['daycare','visit','hotel','walk'].includes(booking.service) || new Date(booking.date.end).getTime() <= new Date(booking.date.start).getTime() || !Number.isFinite(Number(booking.price))) {
+        throw new Error();
+      }
+      setContract(booking);
+      setPrice(Number(booking.price));
+      setServiceName(booking.service);
+      setAuthorized(false);
+      setConf(confirm === 'true');
+    } catch {
+      setContract(null);
+    }
+  }, [service, confirm]);
 
   const confirmIntent = (intent: boolean) => {
     setAccept(intent);
@@ -66,107 +70,91 @@ const OpenBill = () => {
 
   useEffect(() => {
     const checkPayment = async () => {
-      const available = await isPlatformPaySupported();
+      const available = await isPlatformPaySupported({ googlePay: { testEnv } }).catch(() => false);
       setPlatformAvailable(available);
     };
     checkPayment();
   }, []);
 
   const handleCardChange = (cardDetails: any) => {
-    if (cardDetails.complete) {
-      setCardInfo(cardDetails.complete);
-    } else {
-      setCardInfo(null);
-    }
+    setCardInfo(Boolean(cardDetails.complete));
   };
 
   const handlePayment = async (type: "card" | "apple" | "google") => {
-  if (price < 0.5) {
-    Alert.alert("Error", "Price too low to process payment.");
-    return;
-  }
-  try {
-    const hero = await getHeroById(contract?.contractee?._id);
-    const heroUser = await getUserByUid(hero?.uid);
-    const { paymentMethod, error } = await createPaymentMethod({
-      paymentMethodType: 'Card',
-    });
-    if (error) {
-      console.error('Error', error);
+    if (busy.current || authorized) return;
+    if (!contract || !token || !user?._id || contract.contractor._id !== user._id || price < 0.5) {
+      Alert.alert('Check booking', 'Please reopen the booking from your account.');
+      return;
     }
-
-    const response = await fetch(`${API_ROOT_URL}payment/intent`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        uid: `${Math.floor(Math.random() * Math.pow(16, 6)).toString(16)}${Math.floor(Math.random() * Math.pow(16, 6)).toString(16)}`,
-        price,
-        currency: "usd",
-        payer: user._id,
-        receiver: heroUser._id,
-        contract: contract,
-        products: undefined,
-        contractor: contract.contractor._id,
-        contractee: contract.contractee._id,
-        service: contract.service,
-        pet: contract.pet._id,
-        items: 1,
-        date: {start: contract.date.start, end: contract.date.end},
-        type,
-        paymentMethodId: paymentMethod?.id,
-      }),
-    });
-
-    const answer = await response.json();
-    const client_secret = answer.client_secret;
-    const setupIntent = answer.id;
-    const filed = answer.filed;
-    
-    const finalizePayment = async () => {
-        let result;
-
-        if (type === "card") {
-        result = await confirmPayment(client_secret, {
-            paymentMethodType: "Card",
-        });
-        } else {
-        if (Platform.OS === "ios") {
-            result = await confirmPlatformPayPayment(client_secret, {
+    if (type === 'card' && !cardInfo) {
+      Alert.alert('Check card details', 'Enter a complete card before continuing.');
+      return;
+    }
+    busy.current = true;
+    try {
+      const provider = await getHeroById(contract.contractee._id);
+      const heroUser = await getUserByUid(provider?.uid);
+      if (!heroUser?._id) throw new Error('Caregiver unavailable');
+      const method = type === 'card'
+        ? await createPaymentMethod({ paymentMethodType: 'Card' })
+        : await createPlatformPayPaymentMethod(type === 'apple' ? {
             applePay: {
-                cartItems: [
-                {
-                    paymentType: "Immediate" as PlatformPay.PaymentType.Immediate, 
-                    label: `Pet Hero ${ contract.service }`, 
-                    amount: String(price)
-                }],
-                     merchantCountryCode: 'US', 
-                     currencyCode: 'USD' 
-                },    
-            });
-        } else {
-            result = await confirmPlatformPayPayment(client_secret, {
-            googlePay: {amount: Math.round(100 * Number(price)), testEnv: false, merchantCountryCode: 'US', currencyCode: 'USD' },
-            });
-        }
-        }
-
-        const { error: payError, paymentIntent } = result;
-
-        if (payError) {
-        Alert.alert("Payment Failed", payError.message);
+              cartItems: [{ paymentType: PlatformPay.PaymentType.Immediate,
+                label: `Pet Hero ${contract.service}`, amount: (price*(1+TRANSACTION_FEE)).toFixed(2) }],
+              merchantCountryCode: 'US', currencyCode: 'USD',
+            },
+          } : {
+            googlePay: { amount: Math.round(100 * price * (1+TRANSACTION_FEE)), testEnv,
+              merchantCountryCode: 'US', currencyCode: 'USD' },
+          });
+      if (method.error || !method.paymentMethod?.id) {
+        Alert.alert('Authorization incomplete', 'Check your payment method and try again.');
         return;
-        }
+      }
 
-        Alert.alert("Payment Successful", paymentIntent?.status);
+      const response = await fetch(`${API_ROOT_URL}payment/intent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: "Bearer "+token },
+        body: JSON.stringify({
+          uid: `${Math.floor(Math.random() * Math.pow(16, 6)).toString(16)}${Math.floor(Math.random() * Math.pow(16, 6)).toString(16)}`,
+          price,
+          totalCents: Math.round(price*100*(1+TRANSACTION_FEE)),
+          currency: "usd",
+          payer: user._id,
+          receiver: heroUser._id,
+          contract: contract,
+          products: undefined,
+          contractor: contract.contractor._id,
+          contractee: contract.contractee._id,
+          service: contract.service,
+          pet: contract.pet._id,
+          items: 1,
+          date: {start: contract.date.start, end: contract.date.end},
+          type,
+          paymentMethodId: method.paymentMethod.id,
+        }),
+      });
+
+      if (!response.ok) throw new Error();
+      // The service endpoint confirms a SetupIntent for later off-session billing.
+      const intent = await response.json();
+      if (intent?.object !== 'setup_intent') throw new Error();
+      if (intent.status === 'requires_action' && intent.client_secret) {
+        const result = await handleNextActionForSetup(intent.client_secret, 'pethero-app://stripe-redirect');
+        if (result.error || result.setupIntent?.status !== 'Succeeded') throw new Error();
+      } else if (intent.status !== 'succeeded') {
+        throw new Error();
+      }
+      setAuthorized(true);
+      methods.setChoice(null);
+      await removeAttention(token,String(user._id),contract.uid).catch(()=>undefined);
+      Alert.alert('Service authorized', 'Your payment method is ready for billing after the service.');
+    } catch {
+      Alert.alert('Authorization incomplete', 'Check your booking status before trying again.');
+    } finally {
+      busy.current = false;
+    }
   };
-
-    await finalizePayment();
-
-  } catch (err: any) {
-    Alert.alert("Payment Error", err.message || "An unexpected error occurred");
-    console.log("Payment Error:", err);
-  }
-};
 
   const confirming = async () =>{
     if (!accept) {
@@ -213,8 +201,7 @@ const OpenBill = () => {
             text: "Cancel",
             style: "cancel",
             onPress:  () => {
-                console.log("Action canceled");
-                 canceling();
+                return;
             }
           },
           {
@@ -229,11 +216,17 @@ const OpenBill = () => {
   }
 
  
+  if (contract === undefined) return null;
+  if (!contract || !user?._id || contract.contractor._id !== user._id) {
+    return <Text>Open a valid booking from your account.</Text>;
+  }
+  if (authorized) return <Text>Service authorized. No charge has been made yet.</Text>;
+
   return (
     <StripeProvider 
     publishableKey= { STRIPE_KEY }
     merchantIdentifier="merchant.com.petheroplus.pethero"
-    urlScheme="pethero"
+    urlScheme="pethero-app"
     >
 
       {conf ? (
@@ -283,10 +276,10 @@ const OpenBill = () => {
             <Text>Total:</Text> 
             <Text>${(price * (1 + TRANSACTION_FEE)).toFixed(2)}</Text>
           </View>
+          <Text>Authorize this payment method for billing after your service.</Text>
           <View style={{ padding: 20}}>
             <CardField
               postalCodeEnabled={ false }
-              autofocus
               placeholders={{ number: "1234 5678 9012 3456" }}
               onCardChange={handleCardChange}
               style={styles.cardField}
@@ -299,12 +292,12 @@ const OpenBill = () => {
             </View>
             <View style={styles.buttonOption}>
               <TouchableOpacity style={[styles.button,{backgroundColor: 'blue'}]}  onPress={() => handlePayment("card")}>
-                <Text style={styles.text}>Pay With Card</Text>
+                <Text style={styles.text}>Authorize card</Text>
               </TouchableOpacity>
             </View>
                 {platformAvailable && Platform.OS === "ios" && (
                   <View style={styles.buttonOption}>
-                    <TouchableOpacity style={[styles.button,{backgroundColor: 'black'}]}  onPress={() => handlePayment("apple")}>
+                    <TouchableOpacity style={[styles.button,{backgroundColor: 'black'}]}  accessibilityLabel="Apple Pay" onPress={() => handlePayment("apple")}>
                       <Image
                         source={require("@/assets/images/apay.jpg")}
                         style={styles.icon}
@@ -314,7 +307,7 @@ const OpenBill = () => {
                 )}
                 {platformAvailable && Platform.OS === "android" && (
                   <View style={styles.buttonOption}>
-                    <TouchableOpacity style={[styles.button,{backgroundColor: 'black'}]} onPress={() => handlePayment("google")}>
+                    <TouchableOpacity style={[styles.button,{backgroundColor: 'black'}]} accessibilityLabel="Google Pay" onPress={() => handlePayment("google")}>
                       <Image
                         source={require("@/assets/images/gpay.jpg")}
                         style={styles.icon}

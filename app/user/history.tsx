@@ -35,14 +35,17 @@ const ServiceHistory = () => {
   const groupPaymentsByMonth = async (payments: any[]) => {
     const grouped: { [key: string]: any[] } = {};
     for (const payment of payments) {
+      if (!STORE_ENABLED && payment.products?.length) continue;
       const date = new Date(payment.createdAt);
-      if (payment.contract.length > 2) {
+      if (!STORE_ENABLED && !payment.contract) continue;
+      if (payment.contract?.length > 2) {
         temporary = await getContractById(payment.contract)
         if (temporary) {
           contractMap.set(payment.contract, temporary );
         }
         temporary = null;
       }
+      if (!payment.products?.length && !contractMap.get(payment.contract)?.date?.start) continue;
       const monthYear = date.toLocaleString('default', { month: 'long', year: 'numeric' });
       if (!grouped[monthYear]) grouped[monthYear] = [];
       grouped[monthYear].push(payment);
@@ -62,7 +65,6 @@ const ServiceHistory = () => {
   };
 
   const getContractData = (item: string) => {
-    console.log('id', item, contractMap);
     const data = map.get(item);
     return data;
   }

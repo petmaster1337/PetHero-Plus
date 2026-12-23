@@ -45,7 +45,7 @@ const HeroForm = () => {
       description: data.description,
     }
     // Stripe Integration
-    const answer = await handleBecomeServiceProvider();
+    if (!await handleBecomeServiceProvider()) return;
     const newHero = await updateHero(hero._id, item);
     methods.setHero(newHero);
     router.replace(`/message?message=Successfully Filed!`);
@@ -57,7 +57,7 @@ const HeroForm = () => {
         const response = await fetch(`${ API_ROOT_URL }payment/stripe/connect`, {
           method: 'POST',
           headers: {
-            'Content-Type': 'application/json',
+            'Content-Type': 'application/json', Authorization:'Bearer '+token,
           },
           body: JSON.stringify({ userId: user._id }),
         });        
@@ -72,7 +72,7 @@ const HeroForm = () => {
           }
         });
     } catch (error) {
-        console.log('error', JSON.stringify(error));
+
         Alert.alert('Error', 'An error occurred.');
     }
   }

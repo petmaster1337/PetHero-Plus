@@ -1,6 +1,6 @@
 // services/PHService.ts
 import * as Location from 'expo-location';
-import * as TaskManager from 'expo-task-manager';
+import { AppState } from 'react-native';
 import {
   getTrackByContract,
   startTrack,
@@ -10,24 +10,6 @@ import {
 import { getUserNotification, getUserByHeroId } from './user.service';
 import { getHeroNotification } from './hero.service';
 import { HOUR_EARLIER } from '@/constants/Constants';
-
-// ──────────────────────────────────────────────────────────────
-// BACKGROUND TASK — This runs even when app is KILLED
-// ──────────────────────────────────────────────────────────────
-const BACKGROUND_TRACKING_TASK = 'phservice-background-tracking';
-
-TaskManager.defineTask<{ locations: Location.LocationObject[] }>(
-  BACKGROUND_TRACKING_TASK,
-  async ({ data, error }) => {
-    if (error) {
-      console.error('[Background Task] Error:', error);
-      return;
-    }
-    if (!data?.locations?.[0]) return;
-
-    // Background sync is not implemented; never log precise coordinates.
-  }
-);
 
 export default class PHService {
   billingType: string;
@@ -94,37 +76,29 @@ export default class PHService {
     const { status: fg } = await Location.requestForegroundPermissionsAsync();
     if (fg !== 'granted') throw new Error('Foreground location permission denied');
 
-    const { status: bg } = await Location.requestBackgroundPermissionsAsync();
-    if (bg !== 'granted') throw new Error('Background location permission denied');
   }
 
   startTracking = async () => {
-    if (this.tracking) return;
-
+    if (this.tracking || AppState.currentState !== 'active') return;
+    this.tracking = true;
     try {
       await this.requestLocationPermissions();
-
-      await Location.startLocationUpdatesAsync(BACKGROUND_TRACKING_TASK, {
-        accuracy: Location.Accuracy.BestForNavigation,
-        timeInterval: 30000,
-        distanceInterval: 15,
-        deferredUpdatesInterval: 10000,
-        pausesUpdatesAutomatically: false,
-        activityType: Location.ActivityType.OtherNavigation,
-        showsBackgroundLocationIndicator: true,
-        foregroundService: {
-          notificationTitle: 'PetHero - Tracking Active',
-          notificationBody: 'Recording your route during pet service',
-          notificationColor: '#0066FF',
-        },
-      });
-
-      this.tracking = true;
-
+      if (!this.tracking || AppState.currentState !== 'active') {
+        this.tracking = false;
+        return;
+      }
+      if (this.trackId) {
+        this.startLiveUpdates();
+        return;
+      }
       // Get first location
       const loc = await Location.getCurrentPositionAsync({
         accuracy: Location.Accuracy.High,
       });
+      if (!this.tracking || AppState.currentState !== 'active') {
+        this.tracking = false;
+        return;
+      }
       const firstPoint = {
         latitude: loc.coords.latitude,
         longitude: loc.coords.longitude,
@@ -141,11 +115,10 @@ export default class PHService {
       }
 
       // Start live UI updates (foreground only)
-      this.startLiveUpdates();
-
-      console.log('Background + Live tracking started');
+      if (this.tracking) this.startLiveUpdates();
     } catch (err: any) {
-      console.error('Failed to start tracking:', err.message);
+      this.tracking = false;
+      console.warn('Could not start service tracking');
     }
   };
 
@@ -156,10 +129,11 @@ export default class PHService {
     if (this.interval) clearInterval(this.interval);
 
     this.interval = setInterval(async () => {
-      if (!this.tracking) return;
+      if (!this.tracking || AppState.currentState !== 'active') return;
 
       try {
         const loc = await Location.getCurrentPositionAsync({});
+        if (!this.tracking || AppState.currentState !== 'active') return;
         const point = {
           latitude: loc.coords.latitude,
           longitude: loc.coords.longitude,
@@ -182,12 +156,6 @@ export default class PHService {
   endTracking = async () => {
     this.tracking = false;
     clearInterval(this.interval);
-
-    try {
-      await Location.stopLocationUpdatesAsync(BACKGROUND_TRACKING_TASK);
-    } catch (err) {
-      console.warn('Error stopping background task:', err);
-    }
 
     if (this.trackId) {
       const finalTrack = this.getTrackObject();
@@ -247,7 +215,7 @@ export default class PHService {
       } else {
         this.trackHistory = Array.isArray(track.history) ? [...track.history] : [];
         this.trackId = track._id;
-        this.startLiveUpdates();
+        await this.startTracking();
       }
     }
   };

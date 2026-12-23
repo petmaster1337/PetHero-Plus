@@ -21,6 +21,7 @@ const HeroSelecting = () => {
         let ignore = false;
         if (neighbors) {
             for (const hero of neighbors) {
+                if (!hero?.user?._id || !hero.price?.[0]?.[`${petInfo.type}s`]) continue;
                 methods.checkUserOnline((hero.user._id), (isOnline: boolean) => {
                     hero.online = isOnline;
                 })
@@ -61,8 +62,11 @@ const HeroSelecting = () => {
     }
 
     useEffect(() => {
-        populateHeroes();
-        methods.registerForPushNotificationsAsync(); // Enable notification
+        if (user?._id) populateHeroes();
+    }, [neighbors, user?._id, pet, service, avoid]);
+
+    useEffect(() => {
+        if (user?._id) methods.registerForPushNotificationsAsync(); // Enable notification
     }, []);
 
     const buyIt = async (item: any, petType: string, serviceSelected: string) => {

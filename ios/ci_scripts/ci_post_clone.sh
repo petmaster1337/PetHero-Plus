@@ -8,4 +8,5 @@ npm --version
 npm ci --ignore-scripts
 echo "export NODE_BINARY=\"$(command -v node)\"" > ios/.xcode.env.local
 cd ios
-pod install --deployment
+pod install
+test -s "Pods/Target Support Files/Pods-pethero/Pods-pethero.release.xcconfig"

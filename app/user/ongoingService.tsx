@@ -13,7 +13,9 @@ const OngoingService = () => {
     const [contracteeList, setContracteeList] = useState<any[]>([]);
     const [contractorList, setContractorList] = useState<any[]>([]);
     const [ selectedIndex, setSelectedIndex ] = useState<number>(0);
-    const { user, methods, nearContractee, nearContractor, messages, hero } = useAuth();
+    const { user, methods, services, messages, hero } = useAuth();
+    const nearContractee = services.contractee;
+    const nearContractor = services.contractor;
     const scrollViewRef = useRef<ScrollView>(null);
 
     useEffect(() => {
@@ -37,7 +39,7 @@ const OngoingService = () => {
             }
         }
 
-    }, [isContractor]);
+    }, [isContractor,nearContractor,nearContractee]);
 
     useEffect(() => {
         if (selectedIndex !== 0) {

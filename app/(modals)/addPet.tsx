@@ -24,16 +24,6 @@ const ModalAddPet = () => {
     const [canSend, setCanSend] = useState<boolean>(false);
     const [uid, setUid] = useState<string>('');
 
-    const getPermissions = async () => {
-        await ImagePicker.requestCameraPermissionsAsync();
-        await ImagePicker.requestMediaLibraryPermissionsAsync();
-        return true;
-    };
-
-    useEffect(() => {
-        getPermissions();
-    },[]);
-
     const generateUid = () => {
         const time = Number(new Date().getTime());
         return (Math.floor((Math.random() * Math.pow(32, 6) + time))).toString(32);

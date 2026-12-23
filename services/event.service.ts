@@ -53,14 +53,10 @@ export const getServiceById= async (token: string, id: string) => {
 };
 
 
-const getPermissions = async () => {
-  await ImagePicker.requestCameraPermissionsAsync();
-  await ImagePicker.requestMediaLibraryPermissionsAsync();
-};
-
 export const uploadImage = async (type: string, id: string, token: string) => {
-  await getPermissions();
-  let imageUrl: string = await pickImage();
+
+  const imageUrl = await pickImage();
+  if(!imageUrl)return "";
   if (type === "user") {
     return await uploadUserFile(id, token, imageUrl)
   } else if (type === "pet") {
@@ -87,6 +83,7 @@ const pickImage = async () => {
 }
 
 export const recordPhoto: any = async () => {
+  if(!(await ImagePicker.requestCameraPermissionsAsync()).granted)return '';
   let result = await ImagePicker.launchCameraAsync({
     mediaTypes: ['images'],
     quality: 0.2
@@ -107,7 +104,7 @@ const uploadFile = async (token: string, imageUrl: string) => {
     uri: imageUrl,
     type: 'image/jpeg',
     name: `${id}.jpg`,
-  });
+  } as unknown as Blob);
   try {
       const response = await axios.post(`${API_ROOT_URL}upload/image/pet`, data, {
       headers: {
@@ -131,8 +128,8 @@ const uploadPetFile = async (id: string, token: string, imageUrl: string) => {
     uri: imageUrl,
     type: 'image/jpeg',
     name: `${id}.jpg`,
-  });
-  console.log(JSON.stringify(data))
+  } as unknown as Blob);
+
   try {
       const response = await axios.post(`${API_ROOT_URL}upload/image/pet`, data, {
       headers: {
@@ -156,8 +153,8 @@ const uploadUserFile = async (id: string, token: string, imageUrl: string) => {
     uri: imageUrl,
     type: 'image/jpeg',
     name: `${id}.jpg`,
-  });
-  console.log(JSON.stringify(data))
+  } as unknown as Blob);
+
   try {
       const response = await axios.post(`${API_ROOT_URL}upload/image/user`, data, {
       headers: {
@@ -229,7 +226,7 @@ export const storeContract = async (ctrData: any) => {
 };
 
 export const updateContract = async (id: string, ctrData: any, token: string) => {
-  console.log('update contract', JSON.stringify(ctrData));
+
   try {
     const response = await axios.put(`${API_ROOT_URL}contracts/${id}`, ctrData,
       {
@@ -241,7 +238,7 @@ export const updateContract = async (id: string, ctrData: any, token: string) =>
     );
     return response.data;
   } catch (error) {
-    console.log(`${API_ROOT_URL}contracts/${id}`, ctrData);
+
     console.log('Error updating contract:', error);
     throw error;
   }

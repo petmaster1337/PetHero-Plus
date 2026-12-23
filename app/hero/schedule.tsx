@@ -21,8 +21,7 @@ const HeroSchedule = () => {
 
 
     useEffect(() => {
-        console.log('DEBUG SCHEDULE')
-        console.log( item, petType, serviceSelected, petInfo, date, size);
+
     }, []);
 
     useEffect(() => {
@@ -51,7 +50,7 @@ const HeroSchedule = () => {
     };
 
     const goBack = async () => {
-        router.replace(`/hero/selecting?date=${encodeURIComponent(String(date))}&pet=${encodeURIComponent(String(petInfo).trim())}&service=${encodeURIComponent(String(serviceSelected).trim())}&size=${encodeURIComponent(String(size).trim())}&avoid=''`
+        router.replace(`/hero/selecting?date=${encodeURIComponent(String(date))}&pet=${encodeURIComponent(String(petInfo).trim())}&service=${encodeURIComponent(String(serviceSelected).trim())}&size=${encodeURIComponent(String(size).trim())}&avoid=%5B%5D`
         );       
     };
 
@@ -81,6 +80,7 @@ const HeroSchedule = () => {
                await methods.sendReminder(heroUser?._id, {contract: data, subject: 'reminder'});
             if (heroUser?.notification)
                 await methods.sendPushNotification(heroUser?.notification, 'Pet Hero', 'Confirm service');
+            methods.setChoice(null);
             router.replace(`/message?message=Successfully Filed!\n Waiting hero confirmation`);
         } catch (e) {
             console.log('error', e)

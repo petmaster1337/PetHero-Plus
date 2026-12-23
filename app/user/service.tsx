@@ -44,7 +44,7 @@ const ServiceDetail = () => {
   const [ startingDate, setStartingDate] = useState<any>();
   const [ endingDate, setEndinggDate] = useState<any>();
   const [ poll, setPoll ] = useState<boolean>(true);
-  const [ location, setLocation] = useState<{latitude: number, longitude: number}>();
+  const location = useLocation();
   // const [ address, setAddress] = useState<any>();
   
   const router = useRouter();
@@ -88,11 +88,7 @@ const ServiceDetail = () => {
     if (Platform.OS === 'android') {
       setMapProvider(PROVIDER_GOOGLE);
     }
-    const n = setInterval(() => {
-        const newLocation = useLocation()
-        setLocation(newLocation);
-    }, 10000);
-    () => clearInterval(n);
+
   }, []);
 
   useEffect(() => {
@@ -300,10 +296,10 @@ const ServiceDetail = () => {
       if (tk?.history?.length > 0)
         mp = [...tk?.history];
       else 
-        mp = [location]
+        mp = location ? [location] : [];
     }
-    setPath(mp || [location]);
-    setTracker(mp || [location]);
+    setPath(mp || (location ? [location] : []));
+    setTracker(mp || (location ? [location] : []));
 
     const base = (mp?.length > 0) ? mp[0] : location;
     if (base) {
@@ -344,9 +340,10 @@ const ServiceDetail = () => {
   }
 
   async function openBill() {
-    console.log(340, 'charge', contract?._id, token );
-    const charge = await chargeService(contract?._id, token );
-    console.log('CHARGE', charge);
+    try {
+      const charge=await chargeService(contract?._id,token);
+      if(charge?.status!=='succeeded')throw new Error();
+    }catch{alert('Payment could not be confirmed. Check booking status before retrying.')}
   }
 
   function openDetails() {

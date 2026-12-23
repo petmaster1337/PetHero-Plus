@@ -22,7 +22,7 @@ const BASE_URL = `${ API_ROOT_URL}payment`
 initStripe({ 
   publishableKey: STRIPE_KEY,
   merchantIdentifier: "merchant.com.petheroplus.pethero",
-  urlScheme: "pethero"
+  urlScheme: "pethero-app"
 }); 
 
 
@@ -48,7 +48,7 @@ export const getBalance = async (token: string, accountId: string) => {
 };
 
 export const getPayouts = async (token: string, accountId: string) => {
-  const res = await fetch(`${ BASE_URL }/stripe/payouts/${accountId}`, {
+  const res = await fetch(`${ BASE_URL }/payouts/${accountId}`, {
     headers: {
       Authorization: `Bearer ${token}`,
     },

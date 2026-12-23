@@ -1,3 +1,4 @@
+import StoreRoute from '@/components/StoreRoute';
 import { STORE_ENABLED } from '@/constants/featureFlags';
 import React, { useEffect, useState } from 'react';
 import { View, Text, FlatList, StyleSheet, Image, TouchableOpacity, ActivityIndicator } from 'react-native';
@@ -80,7 +81,9 @@ const ConsumptionHistory = () => {
     );
 };
 
-export default ConsumptionHistory;
+export default function GuardedConsumptionHistory() {
+  return <StoreRoute><ConsumptionHistory /></StoreRoute>;
+}
 
 const styles = StyleSheet.create({
   container: {

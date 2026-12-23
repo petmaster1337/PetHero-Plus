@@ -89,7 +89,7 @@ export const storeHero = async (heroData: any) => {
 export const updateUser = async (id: string, userData: any) => {
   try {
     if (!id) return; 
-    const response = await axios.put(`${BASE_URL}/${id}`, userData);
+    const response = await axios.put(`${BASE_URL}/${id}`, userData,{headers:{Authorization:'Bearer '+await AsyncStorage.getItem('token')}});
     return response.data;
   } catch (error) {
     console.log(`${BASE_URL}/${id}`);
@@ -102,8 +102,8 @@ export const updateUser = async (id: string, userData: any) => {
 export const updateUserPassword = async (id: string, userData: string) => {
   try {
     if (!id) return; 
-    const response = await axios.put(`${BASE_URL}/${id}/updatePassword`, {password: userData});
-    console.log('RESPONSE UPDATE USER PASSWORD', response.data);
+    const response = await axios.put(`${BASE_URL}/${id}/updatePassword`, {password: userData},{headers:{Authorization:'Bearer '+await AsyncStorage.getItem('token')}});
+
     return response.data;
   } catch (error) {
     console.log(`${BASE_URL}/${id}`);

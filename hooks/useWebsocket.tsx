@@ -6,7 +6,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 import { getMessages, getServices, getTrackByContract, recordPhoto, storeMessage } from '@/services/event.service';
 //  import * as MediaLibrary from 'expo-media-library';
 import * as ImageManipulator from 'expo-image-manipulator';
-import * as ImagePicker from 'expo-image-picker';
+
 
 const CHUNK_SIZE_BYTES = 2 * 1024 * 1024;
 
@@ -27,18 +27,22 @@ export const useWebSocket = (
     const [ goBack, setGoBack ] = useState<any>({});
     const [ tracks, setTracks ] = useState<any>({});
     const socketRef = useRef<WebSocket | null>(null);
+    const reconnect = useRef<ReturnType<typeof setTimeout>|null>(null);
     const callbackMap = useRef<Record<string, (status: boolean) => void>>({});
     const fileQueueRef = useRef<string[]>([]);
 
     useEffect(() => {
-        if (user) setUserId(user?._id ?? null);
+        setUserId(user?._id ?? null);
     }, [user]);
 
     useEffect(() => {
         if (!userId) return;
         connectWebSocket();
         return () => {
+            if (reconnect.current) clearTimeout(reconnect.current);
+            if (socketRef.current) socketRef.current.onclose=null;
             try { socketRef.current?.close(); } catch(e) {}
+            setIsConnected(false);
             socketRef.current = null;
         };
     }, [userId]);
@@ -50,7 +54,7 @@ export const useWebSocket = (
             return;
         }
 
-        console.log('Connecting WebSocket:', `${WEBSOCKET_URL}?userId=${userId}`);
+
         const socket = new WebSocket(`${WEBSOCKET_URL}?userId=${userId}`);
 
         socket.onopen = () => {
@@ -163,7 +167,7 @@ export const useWebSocket = (
             console.warn('WebSocket closed. Reconnecting in 5s...');
             setIsConnected(false);
             socketRef.current = null;
-            setTimeout(connectWebSocket, 5000);
+            reconnect.current=setTimeout(connectWebSocket, 5000);
         };
 
         socketRef.current = socket;
@@ -329,12 +333,7 @@ export const useWebSocket = (
 
     const sendPhoto = async (receiverId: string, contract: string) => {
         try {
-            const getPermitions = async () => {
-                await ImagePicker.requestCameraPermissionsAsync();
-                await ImagePicker.requestMediaLibraryPermissionsAsync();
-                return true;
-            };
-            await getPermitions();
+
             const photo = await recordPhoto();
             const uri = (typeof photo === 'string') ? photo : (photo?.uri ?? null);
             if (!uri) throw new Error('recordPhoto did not return a uri');

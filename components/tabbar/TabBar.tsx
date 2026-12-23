@@ -3,13 +3,15 @@ import { View, StyleSheet, Platform } from 'react-native'
 import TabBarButton from './TabBarButton';
 import { altitudo, Colors, latitudo } from '@/constants/Constants';
 import React from 'react';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 const TabBar = ({ state, descriptors, navigation }: any) => {
 
 
 
+  const {bottom}=useSafeAreaInsets();
   return (
-    <View style={[styles.tabbar, Platform.OS==='android' ? {width: 350}:{}]}>
+    <View style={[styles.tabbar,{bottom:Math.max(12,bottom)}]}>
       {state.routes.map((route: any, index: any) => {
         const { options } = descriptors[route.key];
         const label =
@@ -63,7 +65,7 @@ const TabBar = ({ state, descriptors, navigation }: any) => {
 const styles = StyleSheet.create({
   tabbar: {
     position: 'absolute',
-    bottom: altitudo(10),
+    padding: 5,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -77,7 +79,7 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     shadowOpacity: 0.1,
     elevation: 5,
-    width: 380,
+    width: '92%', maxWidth: 460,
 
   },
   tabbarItem: {

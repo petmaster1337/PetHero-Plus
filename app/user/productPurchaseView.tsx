@@ -1,3 +1,4 @@
+import StoreRoute from '@/components/StoreRoute';
 import { STORE_ENABLED } from '@/constants/featureFlags';
 import { altitudo, Colors } from "@/constants/Constants";
 import { storeDispute } from "@/services/event.service";
@@ -27,14 +28,7 @@ interface CartItem extends Product {
   quantity: number;
 }
 
-type Props = {
-  product: Product;
-  onReview: (product: Product) => void;
-  onDispute: (product: Product) => void;
-  onBuyAgain: (product: Product) => void;
-};
-
-const ProductPurchaseView: React.FC<Props> = () => {
+const ProductPurchaseView = () => {
   const [ product, setProduct ] = useState<Product>();
   const [ pay, setPay ] = useState<Product>();
   const { productString, payString } = useLocalSearchParams();
@@ -293,4 +287,6 @@ input: {
 },
 });
 
-export default ProductPurchaseView;
+export default function GuardedProductPurchaseView() {
+  return <StoreRoute><ProductPurchaseView /></StoreRoute>;
+}

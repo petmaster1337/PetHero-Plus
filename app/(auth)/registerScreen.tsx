@@ -10,7 +10,7 @@ import { FontAwesome } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import { useAuth } from '@/providers/AuthProvider';
 import { createUser, isUsedEmail } from '@/services/user.service';
-import { getToken } from "@/services/auth";
+import { login,getToken } from "@/services/auth";
 import AsyncStorage from "@react-native-async-storage/async-storage"
 import { uploadImage } from '@/services/event.service';
 import * as Location from "expo-location";
@@ -18,7 +18,7 @@ import * as Location from "expo-location";
 const RegisterScreen = () => {
     const SIZE_HEADER = altitudo(10);
     const router = useRouter();
-    const { methods } = useAuth();
+    const { methods,choice } = useAuth();
 
     const [email, setEmail] = useState('');
     const [name, setName] = useState('');
@@ -147,12 +147,16 @@ const RegisterScreen = () => {
                 phone,
                 history: []
             };
-            createUser(user)
-            .then((answer) => {
-                AsyncStorage.setItem('user', JSON.stringify(user));
-                methods.setUser(answer);
-                router.replace('/(tabs)');
-            });
+            try {
+                const {password:pass,...details}=user;
+                await createUser({...details,password:pass,email:email.trim().toLowerCase()});
+                const session=await login(email.trim().toLowerCase(),pass);
+                if(!session?.token || !session?.user?._id)throw new Error();
+                const {password:ignored,token:old,...profile}=session.user;
+                await AsyncStorage.multiSet([['token',session.token],['user',JSON.stringify(profile)],['pets','[]']]);
+                methods.updateSession(profile);methods.setToken(session.token);methods.setUser(profile);methods.setPets([]);
+                router.replace(choice?'/(tabs)/petHero':'/(tabs)');
+            }catch{alert('Unable to complete sign-up. If you already have an account, sign in.')}
     };
 
 
@@ -379,11 +383,9 @@ const RegisterScreen = () => {
                                 <View style={{ flex: 8, flexDirection: 'row', gap: altitudo(2) }}>
                                     <TextInput
                                         style={[styles.textName,{ marginLeft: 25}]}
-                                        value={showPassword ? password: `${password}`.replace(/[a-zA-Z0-9]/g,`*`)}
-                                        onChangeText={(newValue) => {showPassword ? setPassword(newValue): 
-                                            newValue[newValue.length - 1] === '*' ? setPassword(password.substring(0, newValue.length)) :
-                                            setPassword(password + newValue[newValue.length - 1])
-                                         }}
+                                        value={password}
+                                        onChangeText={setPassword}
+                                        autoCapitalize="none"
                                         placeholder="Your Password"
                                         placeholderTextColor={Colors.g3}
                                         autoCorrect={false}

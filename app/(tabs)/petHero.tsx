@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, ScrollView, Pressable, Platform, SafeAreaView, TextInput, Animated } from 'react-native';
+import { Alert, View, Text, StyleSheet, TouchableOpacity, ScrollView, Pressable, Platform, SafeAreaView, TextInput, Animated } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from "@/providers/AuthProvider";
 import { Image } from 'expo-image';
@@ -9,7 +9,8 @@ import Icon from '@/components/CustomIcon';
 import { Data, DataPropsIndex, PayType, priceTypes } from '@/constants/Services';
 import { API_ROOT_URL } from '@/config';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker'
-import SetHeader from '@/components/default.menu';
+import {bookingProfile} from '@/services/directory';
+import {ui as ui,offerings,palette} from '@/components/CareBrand';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 const bleu = Platform.OS === 'ios' ? 40 : latitudo(4);
@@ -27,11 +28,12 @@ let globalSize = 0;
 
 const PetHero = () => {
     const router = useRouter();
-    let { pets, neighbors, methods, expoPushToken, user } = useAuth();
+    let { pets, neighbors, methods, expoPushToken, user, choice, token } = useAuth();
 
     const petArray = [...pets];
     globalSize = petArray.length;
-    const heroArray = [...neighbors]
+    const [checking,setChecking]=useState(false);
+    useEffect(()=>{setStage(0);setSelectedPet({});setPetInfo(null)},[choice?.id,choice?.service,choice?.pet]);
     const initialTime = new Date();
     const [ stage, setStage ] = useState<number>(0);
     const [ selectedPet, setSelectedPet ] = useState<any>({})
@@ -49,19 +51,11 @@ const PetHero = () => {
 
 
     
-    const nextButton = (next: number) => {
-        return (
-            <TouchableOpacity
-                onPress={()=> setStage(next)}
-                style={{position: 'relative', marginTop: 10}}
-                >
-                    <View style={{flexDirection: "row", backgroundColor: Colors.primary, width: latitudo(40), borderColor: Colors.g3, borderWidth: 1, marginLeft: 'auto', marginRight: latitudo(5), borderRadius: 8}}>
-                        <Text style={{color: 'white', fontSize: latitudo(6), fontWeight: 'bold', margin: 10}}>Next</Text>
-                        <FontAwesome name="check" size={altitudo(3.5)} color={'white'} style={{margin: 10}}/>
-                    </View>
-            </TouchableOpacity>
-        )
-    }
+    const nextButton = (next:number) => (
+        <TouchableOpacity style={[ui.pill,{margin:20}]} onPress={()=>setStage(next)}>
+           <Text style={ui.cta}>Next</Text>
+        </TouchableOpacity>
+    );
 
     function onPetSelection(pet: any) {
         if (pet) {
@@ -69,6 +63,7 @@ const PetHero = () => {
         } else {
             setSelectedPet({});
         }
+        setStage(0);
         setPetInfo(pet);
     };
 
@@ -79,8 +74,6 @@ const PetHero = () => {
     }
 
     function serviceAvailable(type: "dog" | "cat"): any {
-        priceTypes.dogs.sort((a, b) => a > b ? -1: 1);
-        priceTypes.cats.sort((a, b) => a > b ? -1: 1);
         setPetType(`${type}s`);
         return priceTypes[`${type}s`];
     }
@@ -89,9 +82,11 @@ const PetHero = () => {
         if (selectedPet.hasOwnProperty('type')) {
             const type = selectedPet.type;//dog/cat
             const serv = serviceAvailable(type);
-            setPetServices(serv);    
+            setPetServices(serv);
+            if(choice && choice.pet===type+'s' && serv.includes(choice.service))setServiceSelected(choice.service);
+            else if (!serv.includes(serviceSelected)) setServiceSelected(serv[0]);
         }
-    }, [selectedPet])
+    }, [selectedPet,choice])
 
     useEffect(() => {
         if (Platform.OS === 'ios' ||Platform.OS === 'macos') {
@@ -138,7 +133,7 @@ const PetHero = () => {
             <View style={styles.petSelectedMain}>
 
                 <Pressable
-                    style={{ flexDirection: 'row', gap: "auto" }}
+                    style={{ flexDirection:'row',gap:8 }}
                     onPress={() => onPetSelection(null)}
                 >
                     {/* */}
@@ -170,8 +165,13 @@ const PetHero = () => {
     };
     
     const onChangeTime = ( e: DateTimePickerEvent) => {
+        if (e.type === 'dismissed') {
+            setShow(false);
+            return;
+        }
         let time = e.nativeEvent.timestamp;
-        const selectedDate: Date = new Date(time) || new Date();
+        if (!Number.isFinite(time)) return;
+        const selectedDate = new Date(time);
         setShow(Platform.OS === 'ios');
         setDateTime(selectedDate);
         if (mode === 'date') {
@@ -188,31 +188,47 @@ const PetHero = () => {
         setServiceSelected(service);
     };
     
-    function serviceSelection() {
+    function serviceSelection(){
+      return <View style={{padding:20,gap:10}}>
+        <Text style={ui.subtitle}>Choose a service</Text>
+        {petServices.map(k=>{
+          const active=serviceSelected===k;
+          return <TouchableOpacity key={k} accessibilityRole="button" accessibilityState={{selected:active}}
+             onPress={()=>onServiceSelection(k)} style={[ui.card,ui.between,active && {backgroundColor:palette.cream,borderColor:palette.orange}]}>
+            <View style={{flex:1,gap:3}}><Text style={[ui.link,{color:palette.ink}]}>{offerings[k]}</Text>
+            <Text style={ui.body}>{Data[k].description}</Text></View>
+            <View style={{borderRadius:12,borderColor:active?palette.accent:palette.line,borderWidth:2,height:22,width:22,
+              backgroundColor:active?palette.orange:'white'}}/>
+          </TouchableOpacity>
+        })}
+        {nextButton(1)}
+      </View>
+    }
 
-        return (
-            <View style={{width: latitudo(100), flex: 1, flexDirection: 'column'}}>
-                    <Text style={{position: 'relative', fontFamily:'mon', fontSize: latitudo(7), height: 50, fontWeight: 'bold', display:'flex', backgroundColor: Colors.primary, color: Colors.bg, textAlign: 'center', marginLeft: latitudo(5), marginBottom: latitudo(2), paddingTop: 5, marginTop: latitudo(2), width: '90%', borderRadius: 20 }}>Select Service</Text>
-
-                    {petServices.map((serv: DataPropsIndex, _index: number) => (
-                        <View key = {serv} style={[ styles.contServices, serviceSelected === serv ? {height: 120}:{height: 70} ]}>
-                            <TouchableOpacity style={{ gap: altitudo(1), flexDirection: 'column', width: '100%' }} onPress={() => { onServiceSelection(serv) }}>
-                                <Animated.View  style={[ styles.serviceImage ]}>
-                                        <Icon provider={Data[serv].provider} name={Data[serv].icon} color={serviceSelected === serv ? Colors.primary : 'white'} size={setIconsSize()} style={serviceSelected === serv ? styles.services : styles.servicesOff} />
-                                        <Text style={{ fontFamily: 'mon-b', fontSize: altitudo(3), color: serviceSelected === serv ? 'white' : Colors.g5, marginTop: 5 }}> { serv } </Text>
-                                </Animated.View>
-                                <Text style={{ fontSize: 14, color: 'white', textAlign: 'center', width: '100%'}}>{ Data[serv].description }</Text>
-                            </TouchableOpacity>
-                        </View>
-                    ))}
-
-                {/* </View> */}
-            {!serviceSelected ? null: nextButton(1)}
-            </View>
-        )
-    };
-
-    const selectHero = () => {
+    const selectHero = async () => {
+        if (!petInfo?.uid || !petServices.includes(serviceSelected) || !(dateTime.getTime() > Date.now())) {
+            Alert.alert('Check your booking', 'Select a pet, an available service and a future time.');
+            return;
+        }
+        if(checking)return;
+        if(choice){
+          if(choice.pet!==petInfo.type+'s'||choice.service!==serviceSelected){
+            Alert.alert('Check your selection','Choose a matching pet and service, or clear the selected Hero.');
+            return;
+          }
+          try{
+            setChecking(true);
+            const profile=await bookingProfile(choice,token);
+            if(profile.price[0][choice.pet][choice.service]!==choice.rate){
+              Alert.alert('Rate changed','Please review the new price before booking.');
+              router.push('/(auth)/explore');return;
+            }
+            router.push({pathname:'/hero/schedule',params:{item:JSON.stringify(profile),petType:choice.pet,
+              serviceSelected:choice.service,petInfo:JSON.stringify(petInfo),date:String(dateTime.getTime()),size:String(repetitions)}});
+            return;
+          }catch{Alert.alert('Could not confirm this Hero','Check availability or sign in again.');return}
+          finally{setChecking(false)}
+        }
         router.push({
             pathname: "/hero/selecting",
             params: {
@@ -237,19 +253,16 @@ const PetHero = () => {
 
     return (
         <SafeAreaProvider style={styles.conteiner1}>
-            <SetHeader title="Asking for a Hero" style={{marginTop: 0}} />
 
-            {/* absolute BOTTOM SWIPER */}
-            {selectedPet.hasOwnProperty('uid') ? null :
-                <View style={{ position: 'absolute', bottom: altitudo(22.5), width: '100%', alignItems: 'center' }} >
-                    <Text style={{ fontFamily: 'mon', fontSize: altitudo(1.5) }}><Text style={{ fontFamily: 'mon-sb', width: 'auto' }}>{getMessage(heroArray.length)}</Text> around you{heroArray.filter(item => item.super).length ? ',' : null}</Text>
-                    {!heroArray.filter(item => item.super).length ? null : <Text style={{ fontFamily: 'mon', fontSize: altitudo(1.5) }}>and <Text style={{ fontFamily: 'mon-b' }}>{heroArray.filter(item => item.super).length} super heroes</Text> available!</Text>}
-                </View>
-            }
-
-            {/* MAIN COMPONENTS */}
             <ScrollView style={{ width: '100%' }} contentContainerStyle={{ paddingBottom: altitudo(10 + 10) }} showsVerticalScrollIndicator={false}>
 
+                <View style={{paddingHorizontal:22,paddingTop:18,gap:10}}>
+                  <Text style={ui.title}>Find <Text style={ui.italic}>care.</Text></Text>
+                  {choice ? <View style={[ui.card,ui.between]}><Text style={[ui.body,{flex:1}]}>{offerings[choice.service]} with {choice.name} · ${choice.rate.toFixed(2)}</Text>
+                   <Pressable onPress={()=>{methods.setChoice(null);onPetSelection(null)}} style={ui.center}><Text style={ui.link}>Clear</Text></Pressable></View>:null}
+                  <Pressable style={[ui.pill,{backgroundColor:palette.cream}]} onPress={()=>router.push('/(auth)/explore')}><Text style={ui.link}>Browse Heroes by city or near me</Text></Pressable>
+                  {!petArray.length?<Pressable style={ui.pill} onPress={()=>router.push('/(modals)/addPet')}><Text style={ui.cta}>Add a pet</Text></Pressable>:null}
+                </View>
                 {/* PET */}
                 {petSelection()}
 
@@ -296,9 +309,9 @@ const PetHero = () => {
                 {today >=dateTime ? null : //nextButton()
                 <TouchableOpacity
                     style={{backgroundColor: Colors.primary, borderRadius: 20, width: latitudo(90), height: latitudo(15), marginTop: latitudo(5)}}
-                    onPress={selectHero}
+                    disabled={checking} onPress={selectHero}
                     >
-                        <Text style={{ textAlign: 'center', verticalAlign: 'middle', height: '100%', fontSize: 20, color: 'white', fontWeight: 'bold'}}> Choose Hero </Text>
+                        <Text style={{ textAlign: 'center', verticalAlign: 'middle', height: '100%', fontSize: 20, color: 'white', fontWeight: 'bold'}}>{choice?'Review booking':' Choose Hero '}</Text>
                 </TouchableOpacity>
             }
 
@@ -328,7 +341,7 @@ const PetHero = () => {
                 </View>
                 <TouchableOpacity
                     style={{backgroundColor: Colors.primary, borderRadius: 20, width: latitudo(90), marginLeft: latitudo(5), height: latitudo(15), marginTop: latitudo(1)}}
-                    onPress={selectHero}
+                    disabled={checking} onPress={selectHero}
                     >
                         <Text style={{ textAlign: 'center', verticalAlign: 'middle', height: '100%', fontSize: 20, color: 'white', fontWeight: 'bold'}}>{serviceSelected === 'walk'? 'Details': 'Choose Hero' }</Text>
                 </TouchableOpacity>
@@ -344,7 +357,7 @@ const PetHero = () => {
 const styles = StyleSheet.create({
     conteiner1: {
         flex: 1,
-        backgroundColor: Colors.bg,
+        backgroundColor: palette.paper,
         color: '#000000'
         // alignItems: 'center'
     },
@@ -401,24 +414,6 @@ const styles = StyleSheet.create({
         borderWidth: StyleSheet.hairlineWidth,
         borderColor: Colors.bg,
     },
-    contServices: {
-        transitionDuration: '2000',
-        transitionDelay: '10',
-        overflow: 'hidden',
-        flexBasis: 'auto',
-        position: 'relative',
-        width: '90%',
-        marginTop: altitudo(2),
-        borderRadius: 20,
-        borderWidth: 1,
-        alignItems: 'flex-start',
-        height: 70,
-        backgroundColor: Colors.primary,
-        paddingHorizontal: 'auto',
-        paddingVertical: 'auto',
-        margin: 'auto'
-    },
-
     serviceImage: {
         flexDirection: 'row',
     },
