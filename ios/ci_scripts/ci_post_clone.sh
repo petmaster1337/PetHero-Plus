@@ -22,6 +22,18 @@ node --version
 npm --version
 npm ci --ignore-scripts --no-audit --no-fund
 python3 scripts/ios_google.py
+# Match the signed capabilities to the enabled login providers. Each Xcode
+# Cloud build starts from a fresh checkout. Keep the source entitlements intact.
+if [[ "${EXPO_PUBLIC_APPLE_LOGIN:-false}" != "true" ]]; then
+  python3 - <<'PYTHON'
+import plistlib
+from pathlib import Path
+path = Path('ios/pethero/pethero.entitlements')
+caps = plistlib.loads(path.read_bytes())
+caps.pop('com.apple.developer.applesignin', None)
+path.write_bytes(plistlib.dumps(caps, sort_keys=False))
+PYTHON
+fi
 cd ios
 # Provide both node and npm to Xcode script phases in the subsequent process.
 printf 'export NODE_BINARY="%s"\nexport PATH="%s:$PATH"\n' "$NODE_BINARY" "$dir/$package/bin" > .xcode.env.local
