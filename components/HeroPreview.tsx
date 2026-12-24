@@ -2,7 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Portrait, PhotoControl, AboutHero } from '@/components/ProfilePortrait';
 import { StayCalendar } from '@/components/StayCalendar';
-import { Stay, emptyStay, nights, sampleBlocks, shortDate, validStay } from '@/constants/boarding';
+import { StartTime } from './StartTime';
+import {
+  dayKey,
+  localDay,
+  offset,
+  Stay,
+  emptyStay,
+  nights,
+  sampleBlocks,
+  shortDate,
+  validStay,
+} from '@/constants/boarding';
 import { boardingAvailability } from '@/services/directory';
 import { Ionicons } from '@expo/vector-icons';
 import type { Card, Species } from '@/services/directory';
@@ -114,13 +125,6 @@ export function ProfileCard({
     </Pressable>
   );
 }
-function days() {
-  return Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() + 1 + i);
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  });
-}
 export function HeroProfile({
   hero,
   pet,
@@ -141,8 +145,11 @@ export function HeroProfile({
   const options = services(hero, pet);
   const [key, setKey] = useState(service ?? options[0]);
   const [step, setStep] = useState<'profile' | 'review' | 'done'>('profile');
-  const [dates] = useState(days);
-  const [date, setDate] = useState(0);
+  const [visit, setVisit] = useState(() => {
+    const d = localDay(offset(dayKey(new Date()), 1));
+    d.setHours(9);
+    return d;
+  });
   const [qty, setQty] = useState(1);
   const demo = isSample(hero);
   const boarding = key === 'hotel';
@@ -172,7 +179,7 @@ export function HeroProfile({
     };
   }, [step, hero.id, pet, demo, boarding, retry]);
   const taken = demo ? sampleBlocks(hero.id) : blocked;
-  const ready = !boarding || (!!taken && validStay(stay, taken));
+  const ready = boarding ? !!taken && validStay(stay, taken) : visit.getTime() > Date.now();
   const price = Number(hero.rates[key]) * (boarding ? nights(stay) : qty);
   const duration =
     key === 'hotel' || key === 'daycare'
@@ -181,204 +188,262 @@ export function HeroProfile({
   const review = step === 'review';
   const done = step === 'done';
   return (
-    <ScrollView key={step} contentContainerStyle={s.page}>
-      <View style={s.between}>
-        <Pressable
-          style={[s.row, s.center]}
-          accessibilityRole="button"
-          onPress={() => (review ? setStep('profile') : close())}
-        >
-          <Ionicons name="arrow-back" color={c.accent} size={19} />
-          <Text style={s.link}>{review ? 'Profile' : 'All Heroes'}</Text>
-        </Pressable>
-        <Text style={s.label}>{demo ? 'Booking demo' : 'Hero profile'}</Text>
-      </View>
-      {step === 'profile' ? (
-        <>
-          <View
-            style={{
-              backgroundColor: c.cream,
-              padding: 20,
-              borderRadius: 28,
-              gap: 10,
-              alignItems: 'center',
-            }}
-          >
-            <Portrait hero={hero} size={114} />
-            <Text style={s.title}>{hero.name}</Text>
-            <Text style={s.body}>{location(hero)}</Text>
-            {demo && <Text style={s.label}>Sample profile</Text>}
-          </View>
-          {demo && updatePhoto && (
-            <View>
-              <PhotoControl id={hero.id} update={updatePhoto} />
-              <Text style={{ fontSize: 13, color: c.muted }}>Your photo stays on this device.</Text>
-            </View>
-          )}
-          <AboutHero hero={hero} />
-          <Text style={s.label}>Care for {pet}</Text>
-          <View style={[s.card, { paddingVertical: 5, gap: 0 }]}>
-            {options.map((k, i) => (
-              <Pressable
-                key={k}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: key === k }}
-                onPress={() => {
-                  setKey(k);
-                  setQty(1);
-                }}
-                style={[s.row, { borderTopWidth: i ? 1 : 0, borderColor: c.line, minHeight: 66 }]}
-              >
-                <Ionicons size={20} color={key === k ? c.accent : c.muted} name={icons[k]} />
-                <View style={{ flex: 1, gap: 3 }}>
-                  <Text style={{ fontSize: 16, color: c.ink, fontWeight: '600' }}>
-                    {offerings[k]}
-                  </Text>
-                  <Text style={{ fontSize: 13, color: c.muted }}>Per {units[k]} · incl. fees</Text>
-                </View>
-                <Text style={{ fontSize: 16, color: c.ink, fontWeight: '600' }}>
-                  ${money(amounts(Number(hero.rates[k])).total)}
-                </Text>
-                <Ionicons
-                  name={key === k ? 'checkmark-circle' : 'ellipse-outline'}
-                  size={23}
-                  color={key === k ? c.accent : c.line}
-                />
-              </Pressable>
-            ))}
-          </View>
+    <View style={s.screen}>
+      <ScrollView
+        key={step}
+        contentContainerStyle={[s.page, review && { paddingTop: 4, gap: 12, paddingBottom: 20 }]}
+      >
+        <View style={s.between}>
           <Pressable
-            style={[s.pill, { backgroundColor: c.orange }]}
+            style={[s.row, s.center]}
             accessibilityRole="button"
-            onPress={() => (demo || boarding ? setStep('review') : select(hero, key))}
+            onPress={() => (review ? setStep('profile') : close())}
           >
-            <Text style={[s.cta, { color: c.ink }]}>
-              {demo
-                ? 'Try a booking'
-                : boarding
-                  ? 'Check dates'
-                  : authenticated
-                    ? 'Select'
-                    : 'Sign in to book'}
-            </Text>
+            <Ionicons name="arrow-back" color={c.accent} size={19} />
+            <Text style={s.link}>{review ? 'Profile' : 'All Heroes'}</Text>
           </Pressable>
-          {demo && (
-            <Text style={{ color: c.muted, textAlign: 'center' }}>
-              Sample profile and prices · No real booking
-            </Text>
-          )}
-        </>
-      ) : (
-        <>
-          {done && (
+          <Text style={s.label}>{demo ? 'Booking demo' : 'Hero profile'}</Text>
+        </View>
+        {step === 'profile' ? (
+          <>
             <View
-              style={[
-                s.center,
-                { backgroundColor: c.cream, width: 64, height: 64, borderRadius: 32 },
-              ]}
+              style={{
+                backgroundColor: c.cream,
+                padding: 20,
+                borderRadius: 28,
+                gap: 10,
+                alignItems: 'center',
+              }}
             >
-              <Ionicons name="checkmark" color={c.accent} size={34} />
+              <Portrait hero={hero} size={114} />
+              <Text style={s.title}>{hero.name}</Text>
+              <Text style={s.body}>{location(hero)}</Text>
+              {demo && <Text style={s.label}>Sample profile</Text>}
             </View>
-          )}
-          <Text style={s.title}>{done ? 'Demo complete.' : offerings[key]}</Text>
-          <Text style={s.body}>
-            {done ? offerings[key] + ' · ' : ''}
-            {hero.name} · {pet === 'dogs' ? 'Dog' : 'Cat'} · {hero.city}
-          </Text>
-          {boarding ? (
-            done ? (
-              <Text style={s.subtitle}>
-                {shortDate(stay.start)} – {shortDate(stay.end)} · {nights(stay)}{' '}
-                {nights(stay) === 1 ? 'night' : 'nights'}
-              </Text>
-            ) : taken ? (
-              <StayCalendar value={stay} onChange={setStay} blocked={taken} demo={demo} />
-            ) : unavailable ? (
-              <View style={s.card}>
-                <Text style={s.body}>
-                  We couldn’t verify this Hero’s calendar. Try again before booking.
+            {demo && updatePhoto && (
+              <View>
+                <PhotoControl id={hero.id} update={updatePhoto} />
+                <Text style={{ fontSize: 13, color: c.muted }}>
+                  Your photo stays on this device.
                 </Text>
-                <Pressable style={s.center} onPress={() => refresh(retry + 1)}>
-                  <Text style={s.link}>Retry</Text>
+              </View>
+            )}
+            <AboutHero hero={hero} />
+            <Text style={s.label}>Care for {pet}</Text>
+            <View style={[s.card, { paddingVertical: 5, gap: 0 }]}>
+              {options.map((k, i) => (
+                <Pressable
+                  key={k}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: key === k }}
+                  onPress={() => {
+                    setKey(k);
+                    setQty(1);
+                  }}
+                  style={[s.row, { borderTopWidth: i ? 1 : 0, borderColor: c.line, minHeight: 66 }]}
+                >
+                  <Ionicons size={20} color={key === k ? c.accent : c.muted} name={icons[k]} />
+                  <View style={{ flex: 1, gap: 3 }}>
+                    <Text style={{ fontSize: 16, color: c.ink, fontWeight: '600' }}>
+                      {offerings[k]}
+                    </Text>
+                    <Text style={{ fontSize: 13, color: c.muted }}>
+                      Per {units[k]} · incl. fees
+                    </Text>
+                  </View>
+                  <Text style={{ fontSize: 16, color: c.ink, fontWeight: '600' }}>
+                    ${money(amounts(Number(hero.rates[k])).total)}
+                  </Text>
+                  <Ionicons
+                    name={key === k ? 'checkmark-circle' : 'ellipse-outline'}
+                    size={23}
+                    color={key === k ? c.accent : c.line}
+                  />
                 </Pressable>
-              </View>
-            ) : (
-              <Text style={s.body}>Checking available nights…</Text>
-            )
-          ) : review ? (
-            <>
-              <Text style={s.label}>Start date</Text>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: 8 }}
+              ))}
+            </View>
+            <Pressable
+              style={[s.pill, { backgroundColor: c.orange }]}
+              accessibilityRole="button"
+              onPress={() => (demo || boarding ? setStep('review') : select(hero, key))}
+            >
+              <Text style={[s.cta, { color: c.ink }]}>
+                {demo
+                  ? 'Try a booking'
+                  : boarding
+                    ? 'Check dates'
+                    : authenticated
+                      ? 'Select'
+                      : 'Sign in to book'}
+              </Text>
+            </Pressable>
+            {demo && (
+              <Text style={{ color: c.muted, textAlign: 'center' }}>
+                Sample profile and prices · No real booking
+              </Text>
+            )}
+          </>
+        ) : (
+          <>
+            {done && (
+              <View
+                style={[
+                  s.center,
+                  { backgroundColor: c.cream, width: 64, height: 64, borderRadius: 32 },
+                ]}
               >
-                {dates.map((d, i) => (
-                  <Pressable
-                    key={d}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: i === date }}
-                    style={[s.pill, { backgroundColor: i === date ? c.ink : c.cream }]}
-                    onPress={() => setDate(i)}
-                  >
-                    <Text style={[s.cta, { color: i === date ? 'white' : c.ink }]}>{d}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
-              <View style={s.between}>
-                <Text style={s.subtitle}>{duration}</Text>
-                <View style={s.row}>
-                  {[-1, 1].map((n) => (
-                    <Pressable
-                      key={n}
-                      accessibilityLabel={n === 1 ? 'Longer' : 'Shorter'}
-                      accessibilityRole="button"
-                      disabled={qty + n < 1 || qty + n > 7}
-                      onPress={() => setQty(qty + n)}
-                      style={[
-                        s.center,
-                        {
-                          width: 46,
-                          height: 46,
-                          borderRadius: 23,
-                          backgroundColor: c.cream,
-                          opacity: qty + n < 1 || qty + n > 7 ? 0.4 : 1,
-                        },
-                      ]}
-                    >
-                      <Ionicons name={n === 1 ? 'add' : 'remove'} size={22} color={c.ink} />
-                    </Pressable>
-                  ))}
-                </View>
+                <Ionicons name="checkmark" color={c.accent} size={34} />
               </View>
-            </>
-          ) : (
-            <Text style={s.subtitle}>
-              {dates[date]} · {duration}
-            </Text>
-          )}
-          {ready && (
-            <>
-              <BookingReceipt price={price} demo={demo} estimate={!demo} />
-              <Pressable
-                accessibilityRole="button"
-                style={[s.pill, { backgroundColor: c.orange }]}
-                onPress={() => (done ? close() : demo ? setStep('done') : select(hero, key, stay))}
-              >
-                <Text style={[s.cta, { color: c.ink }]}>
-                  {done
-                    ? 'Browse more Heroes'
-                    : demo
-                      ? 'Simulate booking'
-                      : authenticated
-                        ? 'Continue'
-                        : 'Sign in to book'}
+            )}
+            <View style={s.row}>
+              <Portrait hero={hero} size={50} />
+              <View style={{ flex: 1 }}>
+                <Text style={[s.subtitle, { fontSize: 27 }]}>
+                  {done ? 'Demo complete.' : offerings[key]}
                 </Text>
+                <Text style={s.body}>
+                  {done ? offerings[key] + ' · ' : ''}
+                  {hero.name} · {pet === 'dogs' ? 'Dog' : 'Cat'} · {hero.city}
+                </Text>
+              </View>
+            </View>
+            {boarding ? (
+              done ? (
+                <Text style={s.subtitle}>
+                  {shortDate(stay.start)} – {shortDate(stay.end)} · {nights(stay)}{' '}
+                  {nights(stay) === 1 ? 'night' : 'nights'}
+                </Text>
+              ) : taken ? (
+                <StayCalendar value={stay} onChange={setStay} blocked={taken} demo={demo} />
+              ) : unavailable ? (
+                <View style={s.card}>
+                  <Text style={s.body}>
+                    We couldn’t verify this Hero’s calendar. Try again before booking.
+                  </Text>
+                  <Pressable style={s.center} onPress={() => refresh(retry + 1)}>
+                    <Text style={s.link}>Retry</Text>
+                  </Pressable>
+                </View>
+              ) : (
+                <Text style={s.body}>Checking available nights…</Text>
+              )
+            ) : review ? (
+              <>
+                <StayCalendar
+                  single
+                  value={{ start: dayKey(visit), end: '' }}
+                  blocked={[]}
+                  onChange={({ start }) => {
+                    const next = localDay(start);
+                    next.setHours(visit.getHours(), visit.getMinutes(), 0, 0);
+                    setVisit(next);
+                  }}
+                />
+                <View style={[s.card, { paddingVertical: 9, gap: 6 }]}>
+                  <StartTime value={visit} onChange={setVisit} />
+                  <View
+                    style={[s.between, { borderTopWidth: 1, borderColor: c.line, paddingTop: 7 }]}
+                  >
+                    <Text style={{ color: c.ink, fontSize: 16, fontWeight: '500' }}>Duration</Text>
+                    <View style={[s.row, { gap: 6 }]}>
+                      {[-1, 1].map((n) => (
+                        <View key={n} style={[s.row, { gap: 6 }]}>
+                          {n === 1 && (
+                            <Text style={{ fontSize: 15, color: c.ink, fontWeight: '600' }}>
+                              {duration}
+                            </Text>
+                          )}
+                          <Pressable
+                            accessibilityLabel={n === 1 ? 'Longer' : 'Shorter'}
+                            accessibilityRole="button"
+                            disabled={qty + n < 1 || qty + n > 7}
+                            onPress={() => setQty(qty + n)}
+                            style={[
+                              s.center,
+                              {
+                                width: 46,
+                                height: 46,
+                                borderRadius: 23,
+                                backgroundColor: c.cream,
+                                opacity: qty + n < 1 || qty + n > 7 ? 0.4 : 1,
+                              },
+                            ]}
+                          >
+                            <Ionicons name={n === 1 ? 'add' : 'remove'} size={22} color={c.ink} />
+                          </Pressable>
+                        </View>
+                      ))}
+                    </View>
+                  </View>
+                </View>
+              </>
+            ) : (
+              <Text style={s.subtitle}>
+                {shortDate(dayKey(visit))} ·{' '}
+                {visit.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })} ·{' '}
+                {duration}
+              </Text>
+            )}
+
+            {(done || ready) && <BookingReceipt price={price} demo={demo} estimate={!demo} />}
+            {done && (
+              <Pressable accessibilityRole="button" style={s.pill} onPress={close}>
+                <Text style={s.cta}>Browse more Heroes</Text>
               </Pressable>
-            </>
-          )}
-        </>
+            )}
+          </>
+        )}
+      </ScrollView>
+      {review && (
+        <View style={{ borderTopWidth: 1, borderColor: c.line, backgroundColor: 'white' }}>
+          <View
+            style={[s.page, { paddingHorizontal: 17, paddingTop: 10, paddingBottom: 12, gap: 7 }]}
+          >
+            <View style={s.between}>
+              <View style={{ flex: 1, gap: 3 }}>
+                <Text style={{ fontSize: 13, color: c.muted }}>
+                  {boarding
+                    ? ready
+                      ? nights(stay) + (nights(stay) === 1 ? ' night' : ' nights')
+                      : stay.start
+                        ? 'Check-out'
+                        : 'Check-in'
+                    : duration +
+                      ' · ' +
+                      visit.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}
+                  {ready && boarding ? ' · incl. fees' : ''}
+                </Text>
+                <Text accessibilityLiveRegion="polite" style={[s.subtitle, { fontSize: 22 }]}>
+                  {ready
+                    ? '$' + money(amounts(price).total)
+                    : boarding
+                      ? 'Select dates'
+                      : 'Pick a time'}
+                </Text>
+              </View>
+              {ready ? (
+                <Pressable
+                  accessibilityRole="button"
+                  style={[
+                    s.pill,
+                    { backgroundColor: c.orange, maxWidth: '59%', paddingHorizontal: 14 },
+                  ]}
+                  onPress={() => (demo ? setStep('done') : select(hero, key, stay))}
+                >
+                  <Text style={[s.cta, { color: c.ink, textAlign: 'center', fontSize: 15 }]}>
+                    {demo ? 'Simulate booking' : authenticated ? 'Continue' : 'Sign in to book'}
+                  </Text>
+                </Pressable>
+              ) : (
+                <Ionicons name="calendar-outline" color={c.accent} size={23} />
+              )}
+            </View>
+            <Text style={{ color: c.muted, fontSize: 12, textAlign: 'center' }}>
+              {demo ? 'Demo only · No request or payment' : 'Estimate only · Review before booking'}
+            </Text>
+          </View>
+        </View>
       )}
-    </ScrollView>
+    </View>
   );
 }

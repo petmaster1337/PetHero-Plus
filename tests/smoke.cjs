@@ -256,6 +256,43 @@ async function main() {
   assert.equal(nights({start:'2027-03-13',end:'2027-03-15'}),2);
   assert.equal(nights({start:'2028-02-28',end:'2028-03-01'}),2);
   assert(!validStay({start:'2027-01-01',end:'2027-05-01'},[],before));
+  // Exercise the actual month grid in addition to the pricing and date helpers.
+  {
+    mocks['./CareBrand']=mocks['@/components/CareBrand'];
+    const {StayCalendar}=load('components/StayCalendar.tsx');
+    const base=dayKey(new Date());
+    const key=n=>offset(base,n);
+    let value=calendar.emptyStay;
+    const grid=(single=false)=>{idx=0;return StayCalendar({single,value,blocked:single?[]:[key(4)],onChange:v=>value=v})};
+    const dateButton=(n,single=false)=>{
+      const label=x=>x.props?.accessibilityLabel?.startsWith(key(n));
+      if(!nodes(grid(single)).some(label))find(grid(single),x=>x.props?.accessibilityLabel==='Next month').onPress();
+      return find(grid(single),label);
+    };
+    states=[];
+    dateButton(1).onPress();
+    dateButton(3).onPress();
+    assert.equal(nights(value),2);
+    press(grid(),'Check-out');
+    dateButton(5).onPress();
+    assert.equal(nights(value),2);
+    assert(nodes(grid()).some(x=>x.props?.accessibilityRole==='alert'));
+    press(grid(),'Check-out');
+    assert.equal(dateButton(4).accessibilityLabel,key(4)+' checkout only');
+    dateButton(4).onPress();
+    assert.equal(nights(value),3);
+    press(grid(),'Check-in');
+    dateButton(2).onPress();
+    assert.equal(value.end,key(4));
+    press(grid(),'Clear');
+    assert.equal(value.start,'');
+    assert(dateButton(4).disabled);
+    states=[];
+    dateButton(9,true).onPress();
+    assert.equal(value.start,key(9));
+    assert.equal(value.end,'');
+    pass('calendar controls: edit either endpoint, blocked path, checkout, clear and single day');
+  }
   mocks['@/components/StayCalendar']={StayCalendar:'Calendar'};
   mocks['@/components/ProfilePortrait']={portraitFor:async()=>undefined,Portrait:'Portrait',PhotoControl:'PhotoControl',AboutHero:'AboutHero'};
   pass('calendar range across years, DST, leap day, blackout crossing and check-out boundary');
@@ -419,6 +456,19 @@ async function main() {
   config.STRIPE_KEY = previous;
   pass('beta blocks live Checkr checkout before requesting payment');
 
+  {
+    const {StartTime}=load('components/StartTime.tsx');
+    states=[];
+    let time=new Date(2027,2,14,10);
+    function renderClock(){idx=0;return StartTime({value:time,onChange:d=>time=d})}
+    press(renderClock(),'Start time');
+    find(renderClock(),x=>x.props?.testID==='dateTimePicker').onChange({type:'set'},new Date(2027,0,1,13,30));
+    assert.equal(dayKey(time),'2027-03-14');
+    assert.equal(time.getHours(),13);
+    assert.equal(time.getMinutes(),30);
+    pass('native clock preserves chosen calendar day');
+  }
+  mocks['@/components/StartTime']={StartTime:'Time'};
   let hire = screen('app/(tabs)/petHero.tsx');
   press(hire(), 'Sky');
   hire();
@@ -426,13 +476,14 @@ async function main() {
   assert(!nodes(list).includes('Dog walking'));
   press(list, 'Next');
   let times = hire();
-  press(times, ' Choose Hero ');
+  const setTime=d=>find(hire(),x=>x.type==='Time').onChange(d);
+  setTime(new Date(Date.now()-3600000));
+  press(hire(), ' Choose Hero ');
   assert.equal(alerts.at(-1), 'Check your booking');
-  find(times, (x) => x.props?.onPress?.name === 'showDatepicker').onPress();
-  find(hire(), (x) => x.props?.testID === 'dateTimePicker').onChange({
-    type: 'set',
-    nativeEvent: { timestamp: Date.now() + 86400000 },
-  });
+  const tomorrow=offset(dayKey(new Date()),1);
+  find(times,x=>x.type==='Calendar').onChange({start:tomorrow,end:''});
+  assert.equal(dayKey(find(hire(),x=>x.type==='Time').value),tomorrow);
+  setTime(new Date(Date.now()+86400000));
   press(hire(), ' Choose Hero ');
   assert.equal(route.pathname, '/hero/selecting');
   assert.notEqual(route.params.service, 'walk');

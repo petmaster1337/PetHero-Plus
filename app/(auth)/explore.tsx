@@ -30,7 +30,11 @@ export default function Explore() {
         ? initial.heroId
         : undefined,
     pet: initial.pet === 'cats' ? 'cats' : 'dogs',
-    service: initial.service === 'hotel' ? 'hotel' : undefined,
+    service:
+      typeof initial.service === 'string' &&
+      ['walk', 'visit', 'daycare', 'hotel'].includes(initial.service)
+        ? (initial.service as DataPropsIndex)
+        : undefined,
     page: 0,
   });
   const [city, setCity] = useState('');
