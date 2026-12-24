@@ -35,26 +35,11 @@ const removeToken = async () => {
 };
 
 export const login = async (email: string, password: string) => {
-  const token  = await getToken();
-
-  try {
-    const response = await axios.post(`${BASE_URL}login`, { 'email': email, 'password': password },
-    {
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-    }}
-  );
-
-    if ((response.status === 200 || response.status === 201)) {
-      return response.data;
-    } else {
-      throw new Error('Login failed: Invalid response');
-    }
-  } catch (error) {
-
-    throw error;
-  }
+  // Only a successful login may establish a session. No anonymous token is needed.
+  const {data} = await axios.post(BASE_URL+'login', {email:email.trim().toLowerCase(),password}, {timeout:15000});
+  if(!data?.user?._id || !data.user.uid || typeof data.token!=='string' || !data.token)throw new Error('No session');
+  const {password:ignored,token:discarded,...profile}=data.user;
+  return {user:profile,token:data.token};
 };
 
 export const logout = async () => {

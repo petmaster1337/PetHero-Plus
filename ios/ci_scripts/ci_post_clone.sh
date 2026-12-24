@@ -22,6 +22,8 @@ node --version
 npm --version
 npm ci --ignore-scripts --no-audit --no-fund
 python3 scripts/ios_google.py
+# com.pethero.pethero is a primary Sign in with Apple App ID.
+export EXPO_PUBLIC_APPLE_LOGIN="${EXPO_PUBLIC_APPLE_LOGIN:-true}"
 # Match the signed capabilities to the enabled login providers. Each Xcode
 # Cloud build starts from a fresh checkout. Keep the source entitlements intact.
 if [[ "${EXPO_PUBLIC_APPLE_LOGIN:-false}" != "true" ]]; then
@@ -37,6 +39,8 @@ fi
 cd ios
 # Provide both node and npm to Xcode script phases in the subsequent process.
 printf 'export NODE_BINARY="%s"\nexport PATH="%s:$PATH"\n' "$NODE_BINARY" "$dir/$package/bin" > .xcode.env.local
+printf 'export EXPO_PUBLIC_APPLE_LOGIN="%s"\n' "$EXPO_PUBLIC_APPLE_LOGIN" >> .xcode.env.local
+printf 'EXPO_PUBLIC_APPLE_LOGIN=%s\n' "$EXPO_PUBLIC_APPLE_LOGIN" >> ../.env.local
 if [[ "${CI_WORKFLOW:-}" == "PetHeroPlus Launch TestFlight" && "${CI_BRANCH:-}" == "release/services-20261223" ]]; then
   echo 'export EXPO_PUBLIC_BOOKING_DEMO=1' >> .xcode.env.local
   echo 'EXPO_PUBLIC_BOOKING_DEMO=1' >> ../.env.local

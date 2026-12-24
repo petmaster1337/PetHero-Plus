@@ -24,7 +24,7 @@ export const useSession = () => {
           if(checked.status===401)await AsyncStorage.multiRemove(['user','token','pets']);
           return;
         }
-        const account=await checked.json();
+        const {password:ignored,token:oldToken,...account}=await checked.json();
         if (!active || !account?._id) return;
         const stored = await AsyncStorage.getItem('pets');
         const list = stored ? JSON.parse(stored) : await getUserPets(account);
@@ -33,8 +33,7 @@ export const useSession = () => {
         setSession(previous => ({
           ...previous, user: account, data: { ...previous.data, pets: restoredPets },
         }));
-        const {password: ignored,token: ignoredToken,...safe}=account;
-        setUser(safe);
+        setUser(account);
         setPets(restoredPets);
         setToken(storedToken);
       } catch {

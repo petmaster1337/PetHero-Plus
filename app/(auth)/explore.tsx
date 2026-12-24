@@ -1,3 +1,5 @@
+import { portraitFor } from '@/components/ProfilePortrait';
+import type { Stay } from '@/constants/boarding';
 import { Ionicons } from '@expo/vector-icons';
 import { BOOKING_DEMO } from '@/constants/featureFlags';
 import {
@@ -11,7 +13,7 @@ import {
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Location from 'expo-location';
 import { Data, DataPropsIndex, priceTypes } from '@/constants/Services';
 import { Brand, offerings, palette as c, ui as s } from '@/components/CareBrand';
@@ -20,8 +22,13 @@ import { useAuth } from '@/providers/AuthProvider';
 
 export default function Explore() {
   const router = useRouter();
-  const { methods, isAuthenticated } = useAuth();
-  const [query, setQuery] = useState<Search>({ pet: 'dogs', page: 0 });
+  const { methods, isAuthenticated, user } = useAuth();
+  const initial = useLocalSearchParams();
+  const [query, setQuery] = useState<Search>({
+    pet: initial.pet === 'cats' ? 'cats' : 'dogs',
+    service: initial.service === 'hotel' ? 'hotel' : undefined,
+    page: 0,
+  });
   const [city, setCity] = useState('');
   const [list, setList] = useState<Card[]>([]);
   const [more, setMore] = useState(false);
@@ -29,6 +36,20 @@ export default function Explore() {
   const [error, setError] = useState(false);
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState('');
+  const [portraits, setPortraits] = useState<Record<string, string | undefined>>({});
+  useEffect(() => {
+    if (!BOOKING_DEMO) return;
+    let active = true;
+    for (const sample of examples)
+      portraitFor(sample.id)
+        .then((url) => {
+          if (active && url) setPortraits((old) => ({ ...old, [sample.id]: url }));
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [profile, setProfile] = useState<Profile>();
   const [filters, setFilters] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -117,7 +138,7 @@ export default function Explore() {
       <Text style={{ color: selected ? 'white' : c.ink, fontWeight: '600' }}>{label}</Text>
     </Pressable>
   );
-  function choose(hero: Card, service: DataPropsIndex) {
+  function choose(hero: Card, service: DataPropsIndex, stay?: Stay) {
     if (isSample(hero) || hero.id.startsWith('demo-')) return;
     methods.setChoice({
       id: hero.id,
@@ -125,6 +146,7 @@ export default function Explore() {
       service,
       pet: query.pet,
       rate: hero.rates[service],
+      stay,
     });
     router.replace(isAuthenticated ? '/(tabs)/petHero' : '/(auth)/loginScreen');
   }
@@ -134,7 +156,18 @@ export default function Explore() {
   });
   const showDemo =
     BOOKING_DEMO && (preview || (!live.length && !query.city && query.lat === undefined));
-  const visible = showDemo ? examples : live;
+  const visible = showDemo
+    ? examples.map((sample) => ({
+        ...sample,
+        image:
+          portraits[sample.id] ||
+          (isAuthenticated &&
+          user?.name?.trim().split(/\s+/)[0]?.toLowerCase() === sample.name.toLowerCase() &&
+          user.image?.startsWith('https://')
+            ? user.image
+            : undefined),
+      }))
+    : live;
   const tag =
     (query.pet === 'cats' ? 'Cats' : 'Dogs') +
     (query.service ? ' · ' + offerings[query.service] : '');
@@ -144,6 +177,10 @@ export default function Explore() {
       {profile ? (
         <HeroProfile
           hero={profile}
+          updatePhoto={(url) => {
+            setPortraits((old) => ({ ...old, [profile.id]: url }));
+            setProfile({ ...profile, image: url });
+          }}
           pet={query.pet}
           service={query.service}
           close={() => setProfile(undefined)}

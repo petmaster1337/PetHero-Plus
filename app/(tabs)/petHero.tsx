@@ -1,3 +1,4 @@
+import {nights,shortDate,localDay,validStay} from '@/constants/boarding';
 import { amounts, money } from '@/constants/servicePricing';
 import React, { useEffect, useState } from 'react';
 import { Alert, View, Text, StyleSheet, TouchableOpacity, ScrollView, Pressable, Platform, SafeAreaView, TextInput, Animated } from 'react-native';
@@ -53,7 +54,12 @@ const PetHero = () => {
 
     
     const nextButton = (next:number) => (
-        <TouchableOpacity style={[ui.pill,{margin:20}]} onPress={()=>setStage(next)}>
+        <TouchableOpacity style={[ui.pill,{margin:20}]} onPress={()=>{
+          if(serviceSelected==='hotel'&&(!choice?.stay||choice.pet!==petType||choice.service!=='hotel')){
+            router.push({pathname:'/(auth)/explore',params:{service:'hotel',pet:petType}});return;
+          }
+          setStage(next)
+        }}>
            <Text style={ui.cta}>Next</Text>
         </TouchableOpacity>
     );
@@ -206,8 +212,15 @@ const PetHero = () => {
       </View>
     }
 
+    const stay=choice?.service==='hotel'?choice.stay:undefined;
     const selectHero = async () => {
-        if (!petInfo?.uid || !petServices.includes(serviceSelected) || !(dateTime.getTime() > Date.now())) {
+        const boarding=serviceSelected==='hotel';
+        if(boarding&&(!stay||!validStay(stay,[]))){
+          Alert.alert('Choose dates','Open your Hero’s profile and choose available nights.');return;
+        }
+        const start=boarding&&stay?localDay(stay.start):dateTime;
+        const units=boarding&&stay?nights(stay):repetitions;
+        if (!petInfo?.uid || !petServices.includes(serviceSelected) || !(start.getTime() > Date.now())) {
             Alert.alert('Check your booking', 'Select a pet, an available service and a future time.');
             return;
         }
@@ -225,7 +238,7 @@ const PetHero = () => {
               router.push('/(auth)/explore');return;
             }
             router.push({pathname:'/hero/schedule',params:{item:JSON.stringify(profile),petType:choice.pet,
-              serviceSelected:choice.service,petInfo:JSON.stringify(petInfo),date:String(dateTime.getTime()),size:String(repetitions)}});
+              serviceSelected:choice.service,petInfo:JSON.stringify(petInfo),date:String(start.getTime()),size:String(units)}});
             return;
           }catch{Alert.alert('Could not confirm this Hero','Check availability or sign in again.');return}
           finally{setChecking(false)}
@@ -259,7 +272,7 @@ const PetHero = () => {
 
                 <View style={{paddingHorizontal:22,paddingTop:18,gap:10}}>
                   <Text style={ui.title}>Find <Text style={ui.italic}>care.</Text></Text>
-                  {choice ? <View style={[ui.card,ui.between]}><Text style={[ui.body,{flex:1}]}>{offerings[choice.service]} with {choice.name} · ${money(amounts(choice.rate).total)}</Text>
+                  {choice ? <View style={[ui.card,ui.between]}><Text style={[ui.body,{flex:1}]}>{offerings[choice.service]} with {choice.name} · ${money(amounts(choice.rate*(stay?nights(stay):1)).total)}</Text>
                    <Pressable onPress={()=>{methods.setChoice(null);onPetSelection(null)}} style={ui.center}><Text style={ui.link}>Clear</Text></Pressable></View>:null}
                   <Pressable style={[ui.pill,{backgroundColor:palette.cream}]} onPress={()=>router.push('/(auth)/explore')}><Text style={ui.link}>Browse Heroes by city or near me</Text></Pressable>
                   {!petArray.length?<Pressable style={ui.pill} onPress={()=>router.push('/(modals)/addPet')}><Text style={ui.cta}>Add a pet</Text></Pressable>:null}
@@ -273,7 +286,13 @@ const PetHero = () => {
                 )}
 
                 {/* SELECT TIME */}
-                {stage === 1 && (
+                 {stage===1&&stay&&serviceSelected==='hotel'&&<View style={{padding:20,gap:12}}>
+                <Text style={ui.label}>Boarding with {choice?.name}</Text>
+                <Text style={ui.subtitle}>{shortDate(stay.start)} – {shortDate(stay.end)} · {nights(stay)} {nights(stay)===1?'night':'nights'}</Text>
+                <Pressable style={ui.center} onPress={()=>router.push({pathname:'/(auth)/explore',params:{service:'hotel',pet:petType}})}><Text style={ui.link}>Change dates or Hero</Text></Pressable>
+                <Pressable style={ui.pill} disabled={checking} onPress={selectHero}><Text style={ui.cta}>{checking?'Checking availability…':'Review booking'}</Text></Pressable>
+                </View>}
+                {stage === 1 && serviceSelected!=='hotel' && (
             <View style={{marginTop: 20, height: 'auto', alignContent: 'center', alignSelf: 'center', alignItems: 'center'}}>
                 <TouchableOpacity 
                 onPress={showDatepicker}

@@ -1,6 +1,7 @@
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 import { BOOKING_DEMO } from '@/constants/featureFlags';
+import { nights } from '@/constants/boarding';
 import { amounts, money } from '@/constants/servicePricing';
 import React, { useState } from 'react';
 import {
@@ -136,7 +137,10 @@ export default function LoginScreen() {
               <Text style={s.subtitle}>
                 {offerings[choice.service]} with {choice.name}
               </Text>
-              <Text style={s.body}>Estimated total · ${money(amounts(choice.rate).total)}</Text>
+              <Text style={s.body}>
+                Estimated total · $
+                {money(amounts(choice.rate * (choice.stay ? nights(choice.stay) : 1)).total)}
+              </Text>
             </View>
           )}
           {!form ? (

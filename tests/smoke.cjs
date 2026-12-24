@@ -240,6 +240,22 @@ async function main() {
   pass('index → initial → login → guest');
   mocks['@/constants/Services'] = load('constants/Services.tsx');
   mocks['@/constants/Constants'].TRANSACTION_FEE = 0.04;
+  const calendar=mocks['@/constants/boarding']=load('constants/boarding.ts');
+  const {validStay,chooseDate,nights,dayKey,offset}=calendar;
+  const before='2026-12-28';
+  const closedDates=['2027-01-02'];
+  const selected=chooseDate(calendar.emptyStay,'2026-12-31',closedDates,before);
+  assert.equal(chooseDate(selected,'2027-01-03',closedDates,before),null);
+  assert.equal(chooseDate(calendar.emptyStay,closedDates[0],closedDates,before),null);
+  assert.equal(chooseDate(calendar.emptyStay,before,closedDates,before),null);
+  assert.equal(nights(chooseDate(selected,closedDates[0],closedDates,before)),2);
+  assert.equal(validStay({start:'2027-02-30',end:'2027-03-05'},[],before),false);
+  assert.equal(nights({start:'2027-03-13',end:'2027-03-15'}),2);
+  assert.equal(nights({start:'2028-02-28',end:'2028-03-01'}),2);
+  assert(!validStay({start:'2027-01-01',end:'2027-05-01'},[],before));
+  mocks['@/components/StayCalendar']={StayCalendar:'Calendar'};
+  mocks['@/components/ProfilePortrait']={portraitFor:async()=>undefined,Portrait:'Portrait',PhotoControl:'PhotoControl',AboutHero:'AboutHero'};
+  pass('calendar range across years, DST, leap day, blackout crossing and check-out boundary');
   const previews = mocks['@/components/HeroPreview'] = load('components/HeroPreview.tsx');
   function detail(props) {
     const parent = [states,idx];
@@ -337,11 +353,18 @@ async function main() {
     profile.select(hero,'hotel');
     const render=detail(profile);
     press(render().page,'Try a booking');
+    const today=dayKey(new Date());
+    const dates=()=>find(render().page,x=>x.type==='Calendar');
+    if(hero.name==='Fernando'){
+      assert(!nodes(render().page).includes('Simulate booking'));
+      dates().onChange({start:offset(today,1),end:offset(today,2)});
+    }
     const receipt=()=>find(render().page,x=>x.type===mocks['@/components/BookingReceipt'].BookingReceipt);
     assert(receipt().demo);
     const rate=receipt().price;
     assert.equal(rate,hero.name==='Fernando'?35:20);
-    find(render().page,x=>x.props?.accessibilityLabel==='Longer').onPress();
+    if(hero.name==='Fernando') dates().onChange({start:offset(today,1),end:offset(today,3)});
+    else find(render().page,x=>x.props?.accessibilityLabel==='Longer').onPress();
     assert.equal(receipt().price,rate*2);
     press(render().page,'Simulate booking');
     const finished=render();

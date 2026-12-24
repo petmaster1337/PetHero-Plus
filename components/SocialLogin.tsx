@@ -34,10 +34,31 @@ export default function SocialLogin({ finish, disabled, setBusy }: Generic) {
     setNext(undefined);
     setPassword('');
   }
+  async function request(route: string, options?: RequestInit) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    try {
+      return await fetch(API_ROOT_URL + 'auth/' + route, { ...options, signal: ctrl.signal });
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   async function start(provider?: 'apple' | 'google') {
     if (disabled) return;
     setBusy(true);
     try {
+      if (provider) {
+        // Don't ask the user to release an identity token to an unconfigured API.
+        const response = await request('providers');
+        if (!response.ok || !(await response.json())?.[provider]) {
+          Alert.alert(
+            'Sign-in unavailable',
+            (provider === 'apple' ? 'Apple' : 'Google') +
+              ' sign-in is not active on this server yet. Please sign in with email.',
+          );
+          return;
+        }
+      }
       let data = credential;
       if (provider === 'apple') {
         const result = await Apple.signInAsync({
@@ -60,7 +81,7 @@ export default function SocialLogin({ finish, disabled, setBusy }: Generic) {
         setProfile({ ...profile, name: result.data.user.name || '' });
       }
       if (!data) return;
-      const response = await fetch(API_ROOT_URL + 'auth/social', {
+      const response = await request('social', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -68,6 +89,15 @@ export default function SocialLogin({ finish, disabled, setBusy }: Generic) {
           ...(next === 'confirm' ? { password } : next === 'complete' ? { profile } : {}),
         }),
       });
+      if (response.status === 401 && next === 'confirm') {
+        setPassword('');
+        Alert.alert('Could not link account', 'Verify your PetHero password or start again.');
+        return;
+      }
+      if (response.status === 400 && next === 'complete') {
+        Alert.alert('Check your profile', 'Enter a name, city, two-letter state and phone number.');
+        return;
+      }
       if (!response.ok) throw new Error();
       const result = await response.json();
       if (result.next === 'confirm' || result.next === 'complete') {
@@ -78,7 +108,7 @@ export default function SocialLogin({ finish, disabled, setBusy }: Generic) {
       reset();
       await finish(result);
     } catch (e: any) {
-      if (e?.code !== 'ERR_REQUEST_CANCELED')
+      if (e?.code !== 'ERR_REQUEST_CANCELED' && e?.code !== 'SIGN_IN_CANCELLED')
         Alert.alert('Sign-in incomplete', 'Check your details or sign in with email.');
     } finally {
       setBusy(false);

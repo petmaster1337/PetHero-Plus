@@ -1,3 +1,7 @@
+import {Portrait,AboutHero} from '@/components/ProfilePortrait';
+import {boardingAvailability} from '@/services/directory';
+import {dayKey,validStay} from '@/constants/boarding';
+import {Alert} from 'react-native';
 import { BookingReceipt } from '@/components/BookingReceipt';
 import { ui } from '@/components/CareBrand';
 import { API_ROOT_URL } from '@/config';
@@ -35,10 +39,13 @@ const HeroSchedule = () => {
 
     const serviceDate = new Date(parseInt(`${date}`));
     const endServiceDate = new Date(serviceDate);
-    endServiceDate.setTime(endServiceDate.getTime() + calcTime(parseInt(`${size}`)));
+    if(serv==="hotel")endServiceDate.setDate(serviceDate.getDate()+Number(size));
+    else endServiceDate.setTime(endServiceDate.getTime() + calcTime(parseInt(`${size}`)));
     
     const hero = item ? JSON.parse(`${item}`) : {}
 
+    const [sending,setSending]=useState(false);
+    const profile={id:hero?._id,name:hero?.name||hero?.user?.name||'Hero',image:hero?.user?.image?.startsWith('https://')?hero.user.image:undefined,city:hero?.user?.city,state:hero?.user?.state,rates:{},about:hero?.about||hero?.description,interests:hero?.interests,routine:hero?.routine};
     const rate = Number(hero?.price?.[0]?.[species]?.[serv]);
     const units = Number(size);
     const quote = Math.round(rate * 100) * units / 100;
@@ -52,11 +59,20 @@ const HeroSchedule = () => {
     };
 
     const goBack = async () => {
+        if(router.canGoBack()){router.back();return;}
         router.replace(`/hero/selecting?date=${encodeURIComponent(String(date))}&pet=${encodeURIComponent(String(petInfo).trim())}&service=${encodeURIComponent(String(serviceSelected).trim())}&size=${encodeURIComponent(String(size).trim())}&avoid=%5B%5D`
         );       
     };
 
     const sendRequest = async () => {
+        if(sending)return;
+        setSending(true);
+        if(serv==='hotel'){
+          try{
+            const blocked=await boardingAvailability(hero._id,species==='cats'?'cats':'dogs');
+            if(!validStay({start:dayKey(serviceDate),end:dayKey(endServiceDate)},blocked))throw new Error();
+          }catch{setSending(false);Alert.alert('Check your dates','These nights could not be confirmed. No request was sent.');return}
+        }
         try {
             const data = {
                 uid: generateUid(),
@@ -85,37 +101,23 @@ const HeroSchedule = () => {
             methods.setChoice(null);
             router.replace(`/message?message=Successfully Filed!\n Waiting hero confirmation`);
         } catch (e) {
-            console.log('error', e)
+            setSending(false)
             router.replace(`/message?message=ERROR! Please try again later`);
         }
     }
 
     return (
         <ScrollView style={ui.screen} contentContainerStyle={{ paddingVertical: 40, gap: 15 }}>
-            <Text style={[styles.textDefault, { fontSize: altitudo(6), color: Colors.g1 }]}>
-                Scheduling
-            </Text>
-            <Text style={[styles.textDefault,{ fontSize: altitudo(4), color: Colors.g3 }]}>
-                {species.slice(0,-1)} {`${serviceSelected}`.trim()}
-            </Text>
-            <Text style={[styles.textDefault,{ fontSize: altitudo(2), color: Colors.g3 }]}>
-            {size}{Number(size) === 1 ? ` ${periodicity()}`: ` ${periodicity()}s`}
-            </Text>
-            <Text style={[styles.textDefault,{ fontSize: altitudo(2), color: Colors.g3 }]}>
-                {hero?.name} and {pet?.name}
-            </Text>
-            <View style={{ flexDirection: 'row', width: '100%' }}>
-            <View style={{margin: 'auto'}}>
-                <UserStamp user={hero?.user} superUser={hero?.super}/>
+            <View style={{marginHorizontal:22,gap:16}}>
+              <Text style={ui.title}>Review your booking</Text>
+              <View style={ui.row}><Portrait hero={profile} size={72}/><View style={{flex:1}}><Text style={ui.subtitle}>{profile.name}</Text><Text style={ui.body}>{profile.city}</Text></View></View>
+              <AboutHero hero={profile}/>
+              <View style={ui.card}>
+                <Text style={ui.label}>{serv==='hotel'?'Boarding':serv} · {pet?.name}</Text>
+                <Text style={ui.subtitle}>{units} {periodicity()}{units>1?'s':''}</Text>
+                <Text style={ui.body}>{serviceDate.toLocaleString()} – {endServiceDate.toLocaleString()}</Text>
+              </View>
             </View>
-            <View style={{margin: 'auto'}}>
-                <PetStamp pet={pet} />                            
-            </View>
-            </View>
-            <Text style={{ fontFamily: 'mon-b', textAlign: 'center', fontSize: altitudo(2), color: Colors.g3 }}>
-                {`In ${serviceDate.toLocaleString()}`}
-            </Text>
-
             <View style={{marginHorizontal: 22}}><BookingReceipt price={quote} estimate /></View>
             <Text style={{marginLeft: latitudo(5), marginBottom: 0, fontWeight: 'bold', color:'#888'}}>Extra Instructions:</Text>
             <TextInput
@@ -136,10 +138,10 @@ const HeroSchedule = () => {
         </TouchableOpacity>
 
         <TouchableOpacity 
-        onPress={sendRequest}
+        disabled={sending} onPress={sendRequest}
         style={{width: latitudo(40), height: altitudo(5), backgroundColor: '#151513', borderRadius: 26, margin: 'auto', marginTop: 10}}
         >
-            <Text style={{fontFamily: 'mon-b', fontSize: latitudo(5), height: '100%', fontWeight: 'bold', color: 'white', textAlign: 'center', verticalAlign:'middle'}}>Confirm</Text>
+            <Text style={{fontFamily: 'mon-b', fontSize: latitudo(5), height: '100%', fontWeight: 'bold', color: 'white', textAlign: 'center', verticalAlign:'middle'}}>{sending?'Checking…':'Confirm'}</Text>
         </TouchableOpacity>
 
         </View>

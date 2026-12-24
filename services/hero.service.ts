@@ -38,7 +38,7 @@ export const getHeroNotification = async (id: string) => {
 
 export const getHeroByUser = async (user: any) => {
   try {
-    const response = await axios.get(`${BASE_URL}/uid/${user.uid}?ts=${Date.now()}`);
+    const response = await axios.get(`${BASE_URL}/uid/${user.uid}?ts=${Date.now()}`,{timeout:6500});
     return response.data;
   } catch (error) {
     console.log(`Error fetching hero with user ${user.name}:`, error);

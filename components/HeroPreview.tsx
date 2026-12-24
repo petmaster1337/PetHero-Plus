@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { Image } from 'expo-image';
+import { Portrait, PhotoControl, AboutHero } from '@/components/ProfilePortrait';
+import { StayCalendar } from '@/components/StayCalendar';
+import { Stay, emptyStay, nights, sampleBlocks, shortDate, validStay } from '@/constants/boarding';
+import { boardingAvailability } from '@/services/directory';
 import { Ionicons } from '@expo/vector-icons';
 import type { Card, Species } from '@/services/directory';
 import type { DataPropsIndex as Service } from '@/constants/Services';
@@ -8,7 +11,7 @@ import { amounts, money } from '@/constants/servicePricing';
 import { palette as c, ui as s, offerings } from '@/components/CareBrand';
 import { BookingReceipt } from '@/components/BookingReceipt';
 
-type Sample = Card & { sample: true; photo: number; story: string };
+type Sample = Card & { sample: true };
 export type Profile = Card | Sample;
 export const isSample = (hero: Profile): hero is Sample => 'sample' in hero && hero.sample === true;
 export const examples: Sample[] = [
@@ -19,8 +22,10 @@ export const examples: Sample[] = [
     city: 'St. Cloud',
     state: 'FL',
     rates: { hotel: 35, daycare: 25, visit: 18, walk: 15 },
-    photo: require('@/assets/images/tristan-v2.webp'),
-    story: 'A quiet place to stay, with morning walks and plenty of time to settle in.',
+    interests: 'Slow walks, games of fetch and quiet time on the couch.',
+    routine:
+      'I follow your feeding schedule, make time for outdoor breaks and send an update before bedtime.',
+    about: 'A quiet place to stay, with morning walks and plenty of time to settle in.',
   },
   {
     sample: true,
@@ -29,8 +34,10 @@ export const examples: Sample[] = [
     city: 'Orlando',
     state: 'FL',
     rates: { visit: 20, walk: 18, daycare: 30, hotel: 45 },
-    photo: require('@/assets/images/mollie-v2.webp'),
-    story: 'Playtime, a fresh bowl of water and a photo update after every visit.',
+    interests: 'Puzzle toys, exploring new trails and teaching a favorite trick.',
+    routine:
+      'I start with a meet and greet, check food and water, then plan playtime around your pet’s energy.',
+    about: 'Playtime, a fresh bowl of water and a photo update after every visit.',
   },
 ];
 const units = { hotel: 'night', daycare: 'day', walk: '30 min', visit: '30 min' };
@@ -50,30 +57,6 @@ export function services(hero: Profile, pet: Species) {
 }
 const location = (hero: Profile) =>
   [hero.city, hero.state, hero.distanceBand].filter(Boolean).join(', ');
-function photo(hero: Sample, pet: Species, height: number) {
-  return (
-    <View>
-      <Image
-        source={pet === 'cats' ? require('@/assets/images/olive.webp') : hero.photo}
-        style={{ width: '100%', height }}
-        contentPosition={{ top: hero.id === 'demo-fernando' ? '62%' : '45%' }}
-      />
-      <View
-        style={{
-          position: 'absolute',
-          top: 13,
-          left: 14,
-          backgroundColor: c.paper,
-          paddingVertical: 6,
-          paddingHorizontal: 11,
-          borderRadius: 24,
-        }}
-      >
-        <Text style={[s.label, { fontSize: 10 }]}>Demo</Text>
-      </View>
-    </View>
-  );
-}
 export function ProfileCard({
   hero,
   pet,
@@ -97,18 +80,11 @@ export function ProfileCard({
         { overflow: 'hidden', padding: 0, gap: 0, opacity: pressed ? 0.8 : 1 },
       ]}
     >
-      {isSample(hero) && photo(hero, pet, 156)}
-      <View style={{ padding: 17, gap: 12 }}>
+      <View style={{ padding: 17, gap: 14 }}>
         <View style={s.row}>
-          <View
-            style={[
-              s.center,
-              { width: 46, height: 46, backgroundColor: c.cream, borderRadius: 23 },
-            ]}
-          >
-            <Text style={[s.subtitle, s.italic]}>{hero.name[0]}</Text>
-          </View>
+          <Portrait hero={hero} size={74} />
           <View style={{ flex: 1, gap: 3 }}>
+            {isSample(hero) && <Text style={[s.label, { fontSize: 10 }]}>Demo</Text>}
             <Text style={s.subtitle}>{hero.name}</Text>
             <Text style={{ color: c.muted, fontSize: 14 }}>{location(hero)}</Text>
           </View>
@@ -118,6 +94,11 @@ export function ProfileCard({
             <Ionicons name="arrow-forward" size={19} color="white" />
           </View>
         </View>
+        {!!hero.about && (
+          <Text style={s.body} numberOfLines={2}>
+            {hero.about}
+          </Text>
+        )}
         <View style={[s.between, { borderTopWidth: 1, borderColor: c.line, paddingTop: 12 }]}>
           <Text style={{ flex: 1, color: c.ink, fontWeight: '600', fontSize: 15 }}>
             {offerings[first]}
@@ -147,13 +128,15 @@ export function HeroProfile({
   close,
   select,
   authenticated,
+  updatePhoto,
 }: {
   hero: Profile;
   pet: Species;
   service?: Service;
   close: () => void;
-  select: (hero: Card, key: Service) => void;
+  select: (hero: Card, key: Service, stay?: Stay) => void;
   authenticated: boolean;
+  updatePhoto?: (url?: string) => void;
 }) {
   const options = services(hero, pet);
   const [key, setKey] = useState(service ?? options[0]);
@@ -162,7 +145,35 @@ export function HeroProfile({
   const [date, setDate] = useState(0);
   const [qty, setQty] = useState(1);
   const demo = isSample(hero);
-  const price = Number(hero.rates[key]) * qty;
+  const boarding = key === 'hotel';
+  const [stay, setStay] = useState<Stay>(emptyStay);
+  const [blocked, setBlocked] = useState<string[] | null>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const [retry, refresh] = useState(0);
+  useEffect(() => {
+    if (!boarding || demo || step !== 'review') return;
+    const ctrl = new AbortController();
+    let active = true;
+    const timer = setTimeout(() => ctrl.abort(), 12000);
+    setUnavailable(false);
+    setBlocked(null);
+    boardingAvailability(hero.id, pet, ctrl.signal)
+      .then((value) => {
+        if (active) setBlocked(value);
+      })
+      .catch(() => {
+        if (active) setUnavailable(true);
+      })
+      .finally(() => clearTimeout(timer));
+    return () => {
+      active = false;
+      ctrl.abort();
+      clearTimeout(timer);
+    };
+  }, [step, hero.id, pet, demo, boarding, retry]);
+  const taken = demo ? sampleBlocks(hero.id) : blocked;
+  const ready = !boarding || (!!taken && validStay(stay, taken));
+  const price = Number(hero.rates[key]) * (boarding ? nights(stay) : qty);
   const duration =
     key === 'hotel' || key === 'daycare'
       ? qty + ' ' + units[key] + (qty > 1 ? 's' : '')
@@ -184,14 +195,27 @@ export function HeroProfile({
       </View>
       {step === 'profile' ? (
         <>
-          {demo && (
-            <View style={{ borderRadius: 26, overflow: 'hidden' }}>{photo(hero, pet, 208)}</View>
-          )}
-          <View style={{ gap: 4 }}>
+          <View
+            style={{
+              backgroundColor: c.cream,
+              padding: 20,
+              borderRadius: 28,
+              gap: 10,
+              alignItems: 'center',
+            }}
+          >
+            <Portrait hero={hero} size={114} />
             <Text style={s.title}>{hero.name}</Text>
             <Text style={s.body}>{location(hero)}</Text>
+            {demo && <Text style={s.label}>Sample profile</Text>}
           </View>
-          {demo && <Text style={s.body}>{hero.story}</Text>}
+          {demo && updatePhoto && (
+            <View>
+              <PhotoControl id={hero.id} update={updatePhoto} />
+              <Text style={{ fontSize: 13, color: c.muted }}>Your photo stays on this device.</Text>
+            </View>
+          )}
+          <AboutHero hero={hero} />
           <Text style={s.label}>Care for {pet}</Text>
           <View style={[s.card, { paddingVertical: 5, gap: 0 }]}>
             {options.map((k, i) => (
@@ -226,10 +250,16 @@ export function HeroProfile({
           <Pressable
             style={[s.pill, { backgroundColor: c.orange }]}
             accessibilityRole="button"
-            onPress={() => (demo ? setStep('review') : select(hero, key))}
+            onPress={() => (demo || boarding ? setStep('review') : select(hero, key))}
           >
             <Text style={[s.cta, { color: c.ink }]}>
-              {demo ? 'Try a booking' : authenticated ? 'Select' : 'Sign in to book'}
+              {demo
+                ? 'Try a booking'
+                : boarding
+                  ? 'Check dates'
+                  : authenticated
+                    ? 'Select'
+                    : 'Sign in to book'}
             </Text>
           </Pressable>
           {demo && (
@@ -255,7 +285,27 @@ export function HeroProfile({
             {done ? offerings[key] + ' · ' : ''}
             {hero.name} · {pet === 'dogs' ? 'Dog' : 'Cat'} · {hero.city}
           </Text>
-          {review ? (
+          {boarding ? (
+            done ? (
+              <Text style={s.subtitle}>
+                {shortDate(stay.start)} – {shortDate(stay.end)} · {nights(stay)}{' '}
+                {nights(stay) === 1 ? 'night' : 'nights'}
+              </Text>
+            ) : taken ? (
+              <StayCalendar value={stay} onChange={setStay} blocked={taken} demo={demo} />
+            ) : unavailable ? (
+              <View style={s.card}>
+                <Text style={s.body}>
+                  We couldn’t verify this Hero’s calendar. Try again before booking.
+                </Text>
+                <Pressable style={s.center} onPress={() => refresh(retry + 1)}>
+                  <Text style={s.link}>Retry</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Text style={s.body}>Checking available nights…</Text>
+            )
+          ) : review ? (
             <>
               <Text style={s.label}>Start date</Text>
               <ScrollView
@@ -307,16 +357,26 @@ export function HeroProfile({
               {dates[date]} · {duration}
             </Text>
           )}
-          <BookingReceipt price={price} demo />
-          <Pressable
-            accessibilityRole="button"
-            style={[s.pill, { backgroundColor: c.orange }]}
-            onPress={() => (done ? close() : setStep('done'))}
-          >
-            <Text style={[s.cta, { color: c.ink }]}>
-              {done ? 'Browse more Heroes' : 'Simulate booking'}
-            </Text>
-          </Pressable>
+          {ready && (
+            <>
+              <BookingReceipt price={price} demo={demo} estimate={!demo} />
+              <Pressable
+                accessibilityRole="button"
+                style={[s.pill, { backgroundColor: c.orange }]}
+                onPress={() => (done ? close() : demo ? setStep('done') : select(hero, key, stay))}
+              >
+                <Text style={[s.cta, { color: c.ink }]}>
+                  {done
+                    ? 'Browse more Heroes'
+                    : demo
+                      ? 'Simulate booking'
+                      : authenticated
+                        ? 'Continue'
+                        : 'Sign in to book'}
+                </Text>
+              </Pressable>
+            </>
+          )}
         </>
       )}
     </ScrollView>

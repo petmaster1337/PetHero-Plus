@@ -6,7 +6,7 @@ const BASE_URL = `${API_ROOT_URL}pets`;
 export const getUserPets = async (user: any) => {
   if (!user) return [];
     try {
-        const response = await axios.get(`${BASE_URL}/user/${user.uid}?ts=${Date.now()}`);
+        const response = await axios.get(`${BASE_URL}/user/${user.uid}?ts=${Date.now()}`,{timeout:6500});
         return response.data;
       } catch (error) {
         console.log('Error fetching all users:', error);
