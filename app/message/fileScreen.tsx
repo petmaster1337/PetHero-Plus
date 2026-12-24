@@ -13,52 +13,51 @@ interface CallProps {
   filename: any;
 }
 
-const FileScreen: React.FC<CallProps> = ( ) => {
-  const { other, filename, goBack } = useLocalSearchParams()
-  const [ exists, setExists ] = useState<boolean>(true);
-  const [ imageUri, setImageUri ] = useState<string>(String(filename));
-  const [ sender, setSender ] = useState<any>(undefined);
-  const { methods } =  useAuth();
+const FileScreen: React.FC<CallProps> = () => {
+  const { other, filename, goBack } = useLocalSearchParams();
+  const [exists, setExists] = useState<boolean>(true);
+  const [imageUri, setImageUri] = useState<string>(String(filename));
+  const [sender, setSender] = useState<any>(undefined);
+  const { methods } = useAuth();
   const router = useRouter();
-  const memo = useRef<any>({limit: 1})
+  const memo = useRef<any>({ limit: 1 });
 
   useEffect(() => {
     if (memo.current.limit <= 0) return;
-    if (filename.length> 2) {
+    if (filename.length > 2) {
       if (!checkFileExists(String(imageUri))) {
         fixFileName();
         memo.current.limit--;
       }
-
     }
   }, [imageUri]);
 
   useEffect(() => {
     setSender(JSON.parse(String(other)));
-  }, [other])
+  }, [other]);
   const fixFileName = () => {
     let fNameArr = String(imageUri).split('/');
     let fName = fNameArr[fNameArr.length - 1];
     let base = FileSystem.documentDirectory;
     if (!base?.startsWith('file://')) {
-      base = `file://${base}`
+      base = `file://${base}`;
     }
-    setImageUri (`${base}${fName}`);
-  }
+    setImageUri(`${base}${fName}`);
+  };
 
   const leave = () => {
     try {
       let path = JSON.parse(String(goBack));
-        methods.setIncomingCall(null);
+      methods.setIncomingCall(null);
       if (!path?.params) {
         router.back();
       } else {
-        router.push({pathname: path.pathname, params: {...path.params}});
+        router.push({ pathname: path.pathname, params: { ...path.params } });
       }
     } catch (error) {
-        router.back();
+      router.back();
     }
-  }
+  };
 
   const checkFileExists = async (filePath: string) => {
     const fileInfo = await FileSystem.getInfoAsync(filePath);
@@ -66,33 +65,24 @@ const FileScreen: React.FC<CallProps> = ( ) => {
   };
 
   return (
-    <SafeAreaView style={styles.incomingCall}>   
-    <SetHeader title="Picture" style={{marginTop: 0, zIndex:999, position: 'absolute', top: 0}} />
-        <TouchableOpacity
-          onPress={leave}
-          style={{width: '100%', height: '100%'}}
-        >
-       <View style={styles.headerBlock}>
-        {sender?.image ? (
-          <View style={{flexDirection: 'row'}}>
+    <SafeAreaView style={styles.incomingCall}>
+      <TouchableOpacity onPress={leave} style={{ width: '100%', height: '100%' }}>
+        <View style={styles.headerBlock}>
+          {sender?.image ? (
+            <View style={{ flexDirection: 'row' }}>
               <Image
                 source={{ uri: `${sender?.image}?ts=${Date.now()}` }}
                 style={styles.viewPhoto}
               />
-                <Text style={styles.title}>Image Received</Text>
-          </View>
-        )
+              <Text style={styles.title}>Image Received</Text>
+            </View>
+          ) : (
+            <Text style={styles.callerName}>{sender?.name.substring(0, 12) || 'Unknown'}</Text>
+          )}
+        </View>
 
-         : (
-          <Text style={styles.callerName}>{sender?.name.substring(0, 12) || 'Unknown'}</Text>
-        )}
-      </View>
-
-      {exists && (
-          <Image source={{ uri: imageUri }} style={styles.viewImage} />
-      )}
-
-      </TouchableOpacity> 
+        {exists && <Image source={{ uri: imageUri }} style={styles.viewImage} />}
+      </TouchableOpacity>
     </SafeAreaView>
   );
 };
@@ -107,10 +97,9 @@ const styles = StyleSheet.create({
     width: latitudo(100),
     height: altitudo(100),
     zIndex: 99,
-
   },
   viewImage: {
-    margin: "auto",
+    margin: 'auto',
     position: 'absolute',
     marginTop: 0,
     width: '100%',
@@ -167,7 +156,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   viewPhoto: {
-    margin: "auto",
+    margin: 'auto',
     marginTop: 0,
     borderRadius: latitudo(10),
     width: latitudo(16),
@@ -175,8 +164,8 @@ const styles = StyleSheet.create({
     zIndex: 99,
     marginRight: 25,
     borderWidth: latitudo(1.25),
-    borderColor: Colors.border1
-  }
+    borderColor: Colors.border1,
+  },
 });
 
 export default FileScreen;

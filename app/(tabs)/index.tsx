@@ -21,7 +21,13 @@ export default function Home() {
         showsVerticalScrollIndicator={false}
       >
         <View style={s.between}>
-          <Brand />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="PetHero menu"
+            onPress={() => router.navigate('/(tabs)/menu')}
+          >
+            <Brand />
+          </Pressable>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="My profile"

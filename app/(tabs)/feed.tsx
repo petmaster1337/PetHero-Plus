@@ -3,10 +3,12 @@ import { View, Text, Pressable } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/providers/AuthProvider';
 import { useStripeConnect } from '@/hooks/useStripeConnect';
-import { ui as s, palette as c } from '@/components/CareBrand';
+import { Brand, ui as s, palette as c } from '@/components/CareBrand';
+import { useRouter } from 'expo-router';
 import Feed from '@/components/Feed';
 
 const FeedScreen = () => {
+  const router = useRouter();
   const { user, services, hero, token, methods } = useAuth();
   const memo = useRef<any>({ attempts: 2 });
 
@@ -76,6 +78,9 @@ const FeedScreen = () => {
       <Feed
         header={
           <View style={[s.page, { paddingBottom: 4 }]}>
+            <Pressable accessibilityLabel="PetHero home" onPress={() => router.navigate('/(tabs)')}>
+              <Brand />
+            </Pressable>
             <Text style={s.title}>
               Your <Text style={s.italic}>feed.</Text>
             </Text>

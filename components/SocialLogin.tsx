@@ -27,7 +27,9 @@ export default function SocialLogin({ finish, disabled, setBusy }: Generic) {
       Apple.isAvailableAsync()
         .then(setReady)
         .catch(() => setReady(false));
-    if (google) GoogleSignin.configure({ webClientId, iosClientId });
+    if (google) {
+      GoogleSignin.configure({ webClientId, iosClientId });
+    }
   }, []);
   function reset() {
     setCredential(undefined);
@@ -76,7 +78,8 @@ export default function SocialLogin({ finish, disabled, setBusy }: Generic) {
       } else if (provider === 'google') {
         if (Platform.OS === 'android') await GoogleSignin.hasPlayServices();
         const result = await GoogleSignin.signIn();
-        if (result.type !== 'success' || !result.data.idToken) return;
+        if (result.type !== 'success') return;
+        if (!result.data.idToken) throw Error('Missing identity token');
         data = { provider, idToken: result.data.idToken };
         setProfile({ ...profile, name: result.data.user.name || '' });
       }

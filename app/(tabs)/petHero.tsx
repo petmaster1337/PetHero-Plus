@@ -8,7 +8,7 @@ import { dayKey, offset, nights, shortDate, localDay, validStay } from '@/consta
 import { amounts, money } from '@/constants/servicePricing';
 import { DataPropsIndex, priceTypes } from '@/constants/Services';
 import { bookingProfile } from '@/services/directory';
-import { ui as s, offerings, palette as c } from '@/components/CareBrand';
+import { Brand, ui as s, offerings, palette as c } from '@/components/CareBrand';
 import { Avatar } from '@/components/HomePets';
 import { StartTime } from '@/components/StartTime';
 import { StayCalendar } from '@/components/StayCalendar';
@@ -132,6 +132,9 @@ export default function PetHero() {
       >
         {stage === 0 ? (
           <>
+            <Pressable accessibilityLabel="PetHero home" onPress={() => router.navigate('/(tabs)')}>
+              <Brand />
+            </Pressable>
             <Text style={s.title}>
               Find <Text style={s.italic}>care.</Text>
             </Text>

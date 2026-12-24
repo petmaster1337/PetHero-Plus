@@ -239,7 +239,7 @@ async function main() {
   assert.equal(route, '/(auth)/explore');
   pass('index → initial → login → guest');
   mocks['@/constants/Services'] = load('constants/Services.tsx');
-  mocks['@/constants/Constants'].TRANSACTION_FEE = 0.04;
+
   const calendar=mocks['@/constants/boarding']=load('constants/boarding.ts');
   const {validStay,chooseDate,nights,dayKey,offset}=calendar;
   assert.equal(calendar.bookedNights('2026-12-24T12:00:00','2026-12-26T12:00:00'),2);
@@ -417,6 +417,7 @@ async function main() {
     assert.equal(gps,0);
   }
   flags.BOOKING_DEMO=false;
+  assert.equal(flags.STORE_ENABLED,true); flags.STORE_ENABLED=false;
   mocks['@/services/directory'].discover=realDiscover;
   pass('both sample profiles, multiple units, no auth, payment or booking handoff');
   for (let path of [
@@ -433,6 +434,7 @@ async function main() {
   user = { _id: 'u' };
   assert.equal(screen('app/(auth)/initial.tsx')().props.href, '/(tabs)');
   pass('authenticated launch');
+  flags.STORE_ENABLED=true;
   mocks['expo-crypto'] = { randomUUID: () => 'local-test' };
   const config = mocks['@/config'];
   const previous = config.STRIPE_KEY;

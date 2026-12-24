@@ -24,6 +24,7 @@ export default function TabBarButton({ isFocused, label, routeName, onPress, onL
         justifyContent: 'center',
         flex: 1,
         gap: 3,
+        transform: [{ scale: pressed ? 0.93 : 1 }],
         paddingVertical: 9,
         minHeight: 54,
         backgroundColor: isFocused ? c.ink : pressed ? c.cream : 'white',
@@ -31,7 +32,7 @@ export default function TabBarButton({ isFocused, label, routeName, onPress, onL
       })}
     >
       <Feather name={icon} size={19} color={isFocused ? c.orange : color} />
-      <Text style={{ fontSize: 12, fontWeight: '600', color }}>{label}</Text>
+      <Text style={{ fontSize: 11.5, fontWeight: '600', color }}>{label}</Text>
     </Pressable>
   );
 }

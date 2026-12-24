@@ -200,7 +200,13 @@ export default function Explore() {
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
           <View style={s.between}>
-            <Brand />
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="PetHero home"
+              onPress={() => router.dismissTo(isAuthenticated ? '/(tabs)' : '/(auth)/loginScreen')}
+            >
+              <Brand />
+            </Pressable>
             <Pressable
               style={s.center}
               onPress={() => router.replace(isAuthenticated ? '/(tabs)' : '/(auth)/loginScreen')}

@@ -40,6 +40,14 @@ cd ios
 # Provide both node and npm to Xcode script phases in the subsequent process.
 printf 'export NODE_BINARY="%s"\nexport PATH="%s:$PATH"\n' "$NODE_BINARY" "$dir/$package/bin" > .xcode.env.local
 printf 'export EXPO_PUBLIC_APPLE_LOGIN="%s"\n' "$EXPO_PUBLIC_APPLE_LOGIN" >> .xcode.env.local
+for key in EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID; do
+  value="${!key:-}"
+  if [[ -n "$value" ]]; then
+    [[ "$value" =~ ^[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$ ]] || exit 1
+    printf "%s=%s\n" "$key" "$value" >> ../.env.local
+    printf "export %s=%s\n" "$key" "$value" >> .xcode.env.local
+  fi
+done
 printf 'EXPO_PUBLIC_APPLE_LOGIN=%s\n' "$EXPO_PUBLIC_APPLE_LOGIN" >> ../.env.local
 if [[ "${CI_WORKFLOW:-}" == "PetHeroPlus Launch TestFlight" && "${CI_BRANCH:-}" == "release/services-20261223" ]]; then
   echo 'export EXPO_PUBLIC_BOOKING_DEMO=1' >> .xcode.env.local

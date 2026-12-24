@@ -1,64 +1,61 @@
 import React from 'react';
-import { View, Text, TouchableOpacity } from 'react-native';
+import { View, Text, Pressable } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { Colors } from '@/constants/Constants';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '@/providers/AuthProvider';
+import { Brand, palette as c, ui as s } from './CareBrand';
 
-export default function SetHeader({ title = "Home", style = {} }) {
+export default function SetHeader({ title = '', style }: { title?: string; style?: any }) {
   const router = useRouter();
-  const { methods, incomingCall } = useAuth();
+  const { methods, incomingCall, isAuthenticated } = useAuth();
+  function leave(action: 'back' | 'menu' | 'home') {
+    if (incomingCall) methods.setIncomingCall(null);
+    if (action === 'back' && router.canGoBack()) return router.back();
+    router.dismissTo(
+      !isAuthenticated ? '/(auth)/loginScreen' : action === 'menu' ? '/(tabs)/menu' : '/(tabs)',
+    );
+  }
   return (
-    <SafeAreaView 
-      edges={['top']} 
-      style={[{ backgroundColor: Colors.primary}, style]}
-    >
-      <View style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        padding: 10,
-        height: 56,
-        width: '100%',
-        backgroundColor: Colors.primary,
-      }}>
-        {/* Back Button */}
-        <TouchableOpacity 
-          style={{ flexDirection: 'row',width: '15%', alignItems: 'center', zIndex: 9999999 }} 
-            onPress={() => {
-              if (incomingCall)
-              methods.setIncomingCall(null);
-              router.replace('/(tabs)')
-            }}
-        >
-          <Ionicons name="chevron-back" size={24} color="white" />
-          <Text style={{ color: 'white', fontSize: 16 }}>Home</Text>
-        </TouchableOpacity>
-
-        {/* Centered Title */}
-        <Text style={{
-          color: 'white',
-          fontSize: 16,
-          position: 'relative',
-          width: '70%',
-          textAlign: 'center',
-          zIndex: 2
-        }}>{title}</Text>
-
-        {/* Menu Button */}
-        <TouchableOpacity
-          onPress={() => {
-            if (incomingCall) {
-              methods.setIncomingCall(null);
+    <SafeAreaView edges={['top']} style={{ backgroundColor: c.paper }}>
+      <View style={[s.between, { paddingHorizontal: 14, minHeight: 58 }]}>
+        {(['back', 'home', 'menu'] as const).map((key) => (
+          <Pressable
+            key={key}
+            accessibilityRole="button"
+            accessibilityLabel={
+              key === 'back' ? 'Go back' : key === 'home' ? 'PetHero home' : 'Account menu'
             }
-            router.replace('/(tabs)/menu')
-          }}    
-          style={{ zIndex: 9999999, width: '15%', alignSelf: 'flex-end' }}   
-        >
-          <Ionicons name="menu" size={24} color="white" style={{marginLeft: 'auto'}}/>
-        </TouchableOpacity>
+            onPress={() => leave(key)}
+            style={({ pressed }) => [
+              s.center,
+              {
+                minWidth: 44,
+                opacity: pressed ? 0.62 : 1,
+                transform: [{ scale: pressed ? 0.96 : 1 }],
+              },
+            ]}
+          >
+            {key === 'home' ? (
+              <Brand />
+            ) : (
+              <Ionicons
+                name={key === 'back' ? 'chevron-back' : 'menu-outline'}
+                size={25}
+                color={c.ink}
+              />
+            )}
+          </Pressable>
+        ))}
       </View>
+      {!!title && (
+        <Text
+          accessibilityRole="header"
+          style={[s.subtitle, { paddingHorizontal: 22, paddingBottom: 10 }]}
+        >
+          {title}
+        </Text>
+      )}
     </SafeAreaView>
   );
 }

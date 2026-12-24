@@ -27,7 +27,7 @@ export const getDistance = (ctr1: { lat: number; long: number; }, ctr2: { lat: n
 export const SIZE_STATUSBAR = StatusBar.currentHeight;
 const SIZE_HEADER_INITIAL = altitudo(15);
 
-export const TRANSACTION_FEE = 0.04; // 4%
+
 
 export const Constants = {
     sizes: {
@@ -43,16 +43,16 @@ export const Constants = {
 };
 
 export const Colors = {
-    primary: '#F7931A',
-    secondary: '#DA6',
+    primary: '#211d18',
+    secondary: '#a84f00',
     cyan: '#088',
-    bg: 'white',
-    g1: '#4a4a4a',
-    g2: '#5f5f5f',
-    g3: '#9f9f9f',
+    bg: '#fffdf9',
+    g1: '#151513',
+    g2: '#66635f',
+    g3: '#746e68',
     g4: '#c3c3c3',
-    g5: '#dfdfdf',
-    g6: '#F3F3F3',
+    g5: '#e7dfd5',
+    g6: '#fff4e4',
     white: 'white',
     black: 'black',
     orange: '#FF886B',

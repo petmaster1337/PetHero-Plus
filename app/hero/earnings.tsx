@@ -1,23 +1,20 @@
-import { altitudo } from '@/constants/Constants'
-import { StatusBar } from 'expo-status-bar'
-import React from 'react'
-import { View, Text } from 'react-native'
-
-
-
-
-const HeroEarnings = () => {
-
-
-
-    return (
-        <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: altitudo(2) }}>
-            <StatusBar style='light' animated />
-            <Text style={{ fontFamily: 'mon-b', fontSize: altitudo(6) }}>Earnings</Text>
-        </View>
-    )
+import React from 'react';
+import { View, Text, Pressable } from 'react-native';
+import { useRouter } from 'expo-router';
+import { ui as s } from '@/components/CareBrand';
+export default function Earnings() {
+  const router = useRouter();
+  return (
+    <View style={s.screen}>
+      <View style={s.page}>
+        <Text style={s.title}>
+          Your <Text style={s.italic}>earnings.</Text>
+        </Text>
+        <Text style={s.body}>Check your service history to review individual bookings.</Text>
+        <Pressable style={s.pill} onPress={() => router.push('/user/history')}>
+          <Text style={s.cta}>View history</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
 }
-
-
-
-export default HeroEarnings

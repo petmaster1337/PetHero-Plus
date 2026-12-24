@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
-import { BOOKING_DEMO } from '@/constants/featureFlags';
+
 import { nights } from '@/constants/boarding';
 import { amounts, money } from '@/constants/servicePricing';
 import React, { useState } from 'react';
@@ -99,7 +99,9 @@ export default function LoginScreen() {
       >
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
           <View style={s.between}>
-            <Brand />
+            <Pressable accessibilityLabel="PetHero welcome" onPress={() => setForm(false)}>
+              <Brand />
+            </Pressable>
             <Pressable onPress={() => router.push('/(auth)/registerScreen')} style={s.center}>
               <Text style={s.link}>Create account</Text>
             </Pressable>
@@ -159,44 +161,6 @@ export default function LoginScreen() {
               {SocialLogin && (
                 <SocialLogin finish={finish} disabled={loading} setBusy={setLoading} />
               )}
-              {BOOKING_DEMO &&
-                (
-                  [
-                    ['Apple', 'logo-apple', appleEnabled || Platform.OS !== 'ios'],
-                    ['Google', 'logo-google', googleEnabled],
-                  ] as const
-                ).map(([name, icon, skip]) =>
-                  skip ? null : (
-                    <View
-                      key={name}
-                      accessible
-                      accessibilityState={{ disabled: true }}
-                      accessibilityLabel={'Sign in with ' + name + ', unavailable in this beta'}
-                      style={[
-                        s.row,
-                        s.pill,
-                        {
-                          backgroundColor: name === 'Apple' ? c.ink : 'white',
-                          borderWidth: 1,
-                          borderColor: name === 'Apple' ? c.ink : c.line,
-                        },
-                      ]}
-                    >
-                      <Ionicons name={icon} size={21} color={name === 'Apple' ? 'white' : c.ink} />
-                      <Text
-                        style={[
-                          s.cta,
-                          { color: name === 'Apple' ? 'white' : c.ink, flexShrink: 1 },
-                        ]}
-                      >
-                        Sign in with {name}
-                      </Text>
-                      <Text style={{ fontSize: 11, color: name === 'Apple' ? '#ddd' : c.muted }}>
-                        Soon
-                      </Text>
-                    </View>
-                  ),
-                )}
               <Pressable
                 accessibilityRole="button"
                 style={[s.pill, s.row, { backgroundColor: c.orange }]}
@@ -276,6 +240,9 @@ export default function LoginScreen() {
             <Text style={{ fontSize: 13, color: c.muted }}>
               No account or location access needed
             </Text>
+            <Pressable style={s.center} onPress={() => router.push('/(auth)/studio')}>
+              <Text style={s.link}>Shop PetHero Studio</Text>
+            </Pressable>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>

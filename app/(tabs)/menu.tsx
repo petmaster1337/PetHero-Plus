@@ -13,7 +13,7 @@ import {
 import { useRouter } from 'expo-router';
 import { Avatar } from '@/components/HomePets';
 import { useAuth } from '@/providers/AuthProvider';
-import { ui as s, palette as c } from '@/components/CareBrand';
+import { Brand, ui as s, palette as c } from '@/components/CareBrand';
 import { API_ROOT_URL } from '@/config';
 import { uploadImage } from '@/services/event.service';
 import { updateUser, updateUserPassword } from '@/services/user.service';
@@ -121,7 +121,7 @@ const Menu = () => {
   };
 
   const setPrices = () => {
-    router.replace('/(modals)/setPrices');
+    router.push('/(modals)/setPrices');
   };
 
   const beaHero = () => {
@@ -170,6 +170,9 @@ const Menu = () => {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[s.page, { paddingBottom: 140, gap: 18 }]}
         >
+          <Pressable accessibilityLabel="PetHero home" onPress={() => router.navigate('/(tabs)')}>
+            <Brand />
+          </Pressable>
           <Text style={s.title}>
             Settings<Text style={s.italic}>.</Text>
           </Text>
