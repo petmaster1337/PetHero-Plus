@@ -1,4 +1,13 @@
-import { amounts, money } from '@/constants/servicePricing';
+import { Ionicons } from '@expo/vector-icons';
+import { BOOKING_DEMO } from '@/constants/featureFlags';
+import {
+  examples,
+  ProfileCard,
+  HeroProfile,
+  isSample,
+  Profile,
+  services,
+} from '@/components/HeroPreview';
 import React, { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -20,6 +29,9 @@ export default function Explore() {
   const [error, setError] = useState(false);
   const [locating, setLocating] = useState(false);
   const [notice, setNotice] = useState('');
+  const [profile, setProfile] = useState<Profile>();
+  const [filters, setFilters] = useState(false);
+  const [preview, setPreview] = useState(false);
   const generation = useRef(0);
   useEffect(() => {
     const ctrl = new AbortController();
@@ -58,11 +70,13 @@ export default function Explore() {
     generation.current++;
     setLocating(false);
     setNotice('');
+    setPreview(false);
     setCity(value);
     setQuery({ pet: query.pet, service: query.service, city: value.trim(), page: 0 });
   }
   async function near() {
     const request = ++generation.current;
+    setPreview(false);
     setLocating(true);
     setNotice('');
     try {
@@ -104,6 +118,7 @@ export default function Explore() {
     </Pressable>
   );
   function choose(hero: Card, service: DataPropsIndex) {
+    if (isSample(hero) || hero.id.startsWith('demo-')) return;
     methods.setChoice({
       id: hero.id,
       name: hero.name,
@@ -113,145 +128,205 @@ export default function Explore() {
     });
     router.replace(isAuthenticated ? '/(tabs)/petHero' : '/(auth)/loginScreen');
   }
+  const live = list.filter((h) => {
+    const keys = services(h, query.pet);
+    return query.service ? keys.includes(query.service) : keys.length > 0;
+  });
+  const showDemo =
+    BOOKING_DEMO && (preview || (!live.length && !query.city && query.lat === undefined));
+  const visible = showDemo ? examples : live;
+  const tag =
+    (query.pet === 'cats' ? 'Cats' : 'Dogs') +
+    (query.service ? ' · ' + offerings[query.service] : '');
   return (
     <SafeAreaView style={s.screen}>
       <Stack.Screen options={{ headerShown: false }} />
-      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
-        <View style={s.between}>
-          <Brand />
-          <Pressable
-            style={s.center}
-            onPress={() => router.replace(isAuthenticated ? '/(tabs)' : '/(auth)/loginScreen')}
-          >
-            <Text style={s.link}>{isAuthenticated ? 'Home' : 'Sign in'}</Text>
-          </Pressable>
-        </View>
-        <Text style={s.title}>
-          Find your <Text style={s.italic}>Hero.</Text>
-        </Text>
-        <View style={s.row}>
-          <TextInput
-            style={[s.field, { flex: 1 }]}
-            placeholder="City or city, state"
-            accessibilityLabel="City"
-            placeholderTextColor={c.muted}
-            value={city}
-            maxLength={70}
-            onChangeText={setCity}
-            onSubmitEditing={() => manual(city)}
-            returnKeyType="search"
-          />
-          <Pressable accessibilityRole="button" style={s.pill} onPress={() => manual(city)}>
-            <Text style={s.cta}>Search</Text>
-          </Pressable>
-        </View>
-        <View style={s.row}>
-          {chip('All areas', !query.city && query.lat === undefined, () => manual(''))}
-          {chip(locating ? 'Locating…' : 'Near me', query.lat !== undefined, near)}
-        </View>
-        <Text style={s.body}>
-          {notice ||
-            (query.lat !== undefined
-              ? 'Within 25 miles of your approximate location.'
-              : query.city
-                ? 'Showing results for ' + query.city
-                : 'Location is optional. Sign in only when you’re ready to book.')}
-        </Text>
-        <View style={s.row}>
-          {(['dogs', 'cats'] as const).map((p) =>
-            chip(p === 'dogs' ? 'Dogs' : 'Cats', query.pet === p, () =>
-              setQuery({ ...query, pet: p, service: undefined, page: 0 }),
-            ),
-          )}
-        </View>
-        <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
-          {priceTypes[query.pet].map((k) => {
-            const key = k as DataPropsIndex;
-            return chip(offerings[key], query.service === key, () =>
-              setQuery({ ...query, service: query.service === key ? undefined : key, page: 0 }),
-            );
-          })}
-        </View>
-        <Text style={s.label}>Available Heroes</Text>
-        {list.map((hero) => (
-          <View key={hero.id} style={s.card}>
+      {profile ? (
+        <HeroProfile
+          hero={profile}
+          pet={query.pet}
+          service={query.service}
+          close={() => setProfile(undefined)}
+          select={choose}
+          authenticated={isAuthenticated}
+        />
+      ) : (
+        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
+          <View style={s.between}>
+            <Brand />
+            <Pressable
+              style={s.center}
+              onPress={() => router.replace(isAuthenticated ? '/(tabs)' : '/(auth)/loginScreen')}
+            >
+              <Text style={s.link}>{isAuthenticated ? 'Home' : 'Sign in'}</Text>
+            </Pressable>
+          </View>
+          <Text style={s.title} adjustsFontSizeToFit numberOfLines={1}>
+            Find your <Text style={s.italic}>Hero.</Text>
+          </Text>
+          <View style={{ gap: 3 }}>
             <View style={s.row}>
               <View
+                style={[s.row, s.field, { flex: 1, borderRadius: 26, paddingRight: 4, gap: 6 }]}
+              >
+                <Ionicons name="location-outline" color={c.accent} size={20} />
+                <TextInput
+                  accessibilityLabel="City"
+                  placeholder="Search city"
+                  returnKeyType="search"
+                  maxLength={70}
+                  placeholderTextColor={c.muted}
+                  style={{ flex: 1, minWidth: 0, minHeight: 50, fontSize: 16, color: c.ink }}
+                  value={city}
+                  onChangeText={setCity}
+                  onSubmitEditing={() => manual(city)}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Search"
+                  style={[
+                    s.center,
+                    { backgroundColor: c.orange, width: 44, height: 44, borderRadius: 23 },
+                  ]}
+                  onPress={() => manual(city)}
+                >
+                  <Ionicons name="search" size={21} color={c.ink} />
+                </Pressable>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Filters"
+                accessibilityState={{ expanded: filters }}
                 style={[
                   s.center,
-                  { width: 48, height: 48, borderRadius: 24, backgroundColor: c.cream },
+                  {
+                    width: 52,
+                    height: 52,
+                    backgroundColor: filters ? c.ink : c.cream,
+                    borderRadius: 26,
+                  },
                 ]}
+                onPress={() => setFilters(!filters)}
               >
-                <Text style={[s.subtitle, s.italic]}>{hero.name[0]}</Text>
+                <Ionicons name="options-outline" size={23} color={filters ? 'white' : c.ink} />
+              </Pressable>
+            </View>
+            <View style={s.between}>
+              <Pressable style={[s.center, s.row, { gap: 5 }]} onPress={() => setFilters(!filters)}>
+                <Text style={{ color: c.muted, fontSize: 14 }}>{tag}</Text>
+                <Ionicons
+                  name={filters ? 'chevron-up' : 'chevron-down'}
+                  color={c.muted}
+                  size={14}
+                />
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                style={[s.center, s.row, { gap: 6 }]}
+                disabled={locating}
+                onPress={near}
+              >
+                <Ionicons name="navigate-outline" size={16} color={c.accent} />
+                <Text style={s.link}>{locating ? 'Locating…' : 'Near me'}</Text>
+              </Pressable>
+            </View>
+            {(query.city || query.lat !== undefined) && (
+              <View style={s.between}>
+                <Text style={[s.body, { flex: 1 }]}>{query.city || 'Within 25 miles'}</Text>
+                <Pressable style={s.center} onPress={() => manual('')}>
+                  <Text style={s.link}>All areas</Text>
+                </Pressable>
               </View>
-              <View style={{ flex: 1 }}>
-                <Text style={s.subtitle}>{hero.name}</Text>
-                <Text style={s.body}>
-                  {[hero.city, hero.state, hero.distanceBand].filter(Boolean).join(', ')}
-                </Text>
+            )}
+            {!!notice && <Text style={s.body}>{notice}</Text>}
+          </View>
+          {filters && (
+            <View style={s.card}>
+              <View style={s.between}>
+                <Text style={s.subtitle}>Filters</Text>
+                <Pressable style={s.center} onPress={() => setFilters(false)}>
+                  <Text style={s.link}>Done</Text>
+                </Pressable>
+              </View>
+              <View style={s.row}>
+                {(['dogs', 'cats'] as const).map((p) =>
+                  chip(p === 'dogs' ? 'Dogs' : 'Cats', query.pet === p, () =>
+                    setQuery({ ...query, pet: p, service: undefined, page: 0 }),
+                  ),
+                )}
+              </View>
+              <View style={[s.row, { flexWrap: 'wrap', gap: 6 }]}>
+                {priceTypes[query.pet].map((k) => {
+                  const key = k as DataPropsIndex;
+                  return chip(offerings[key], query.service === key, () =>
+                    setQuery({
+                      ...query,
+                      service: query.service === key ? undefined : key,
+                      page: 0,
+                    }),
+                  );
+                })}
               </View>
             </View>
-            {(Object.keys(hero.rates) as DataPropsIndex[])
-              .filter((k) => !!Data[k])
-              .map((k) => (
-                <Pressable
-                  key={k}
-                  accessibilityRole="button"
-                  accessibilityHint="Continue to booking"
-                  onPress={() => choose(hero, k)}
-                  style={[
-                    s.between,
-                    { minHeight: 52, borderTopWidth: 1, borderColor: c.line, paddingTop: 8 },
-                  ]}
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.link}>{offerings[k]}</Text>
-                    <Text style={s.body}>
-                      ${money(amounts(Number(hero.rates[k])).total)} / {Data[k].payCycle} incl. fees
-                    </Text>
-                  </View>
-                  <Text style={s.link}>{isAuthenticated ? 'Select' : 'Sign in to book'}</Text>
-                </Pressable>
-              ))}
-          </View>
-        ))}
-        {loading ? (
-          <ActivityIndicator accessibilityLabel="Searching" color={c.accent} />
-        ) : error ? (
-          <View style={s.card}>
-            <Text style={s.body}>
-              We couldn’t load nearby Heroes. You can still explore services below.
-            </Text>
-            <Pressable style={s.pill} onPress={() => setQuery({ ...query })}>
-              <Text style={s.cta}>Retry</Text>
+          )}
+          {showDemo && (
+            <View style={s.between}>
+              <Text style={s.label}>Try a booking</Text>
+              <Text style={{ fontSize: 13, color: c.muted }}>Sample profiles</Text>
+            </View>
+          )}
+          {visible.map((hero) => (
+            <ProfileCard
+              key={hero.id}
+              hero={hero}
+              service={query.service}
+              pet={query.pet}
+              open={() => setProfile(hero)}
+            />
+          ))}
+          {preview ? (
+            <Pressable style={s.center} onPress={() => setPreview(false)}>
+              <Text style={s.link}>Back to search results</Text>
             </Pressable>
-            {priceTypes[query.pet].map((k) => {
-              const key = k as DataPropsIndex;
-              const descriptions = {
-                walk: 'A walk for your dog around the neighborhood.',
-                visit: 'A caregiver stops by your home for a check-in.',
-                daycare: 'Daytime care at your Hero’s home.',
-                hotel: 'Overnight care at your Hero’s home.',
-              };
-              if (query.service && query.service !== key) return null;
-              return (
-                <View key={key} style={{ gap: 4, paddingTop: 10 }}>
-                  <Text style={s.link}>{offerings[key]}</Text>
-                  <Text style={s.body}>{descriptions[key]}</Text>
-                </View>
-              );
-            })}
-          </View>
-        ) : !list.length ? (
-          <Text style={s.body}>
-            No available Heroes match this search. Try another area or service.
-          </Text>
-        ) : more ? (
-          <Pressable style={s.pill} onPress={() => setQuery({ ...query, page: query.page + 1 })}>
-            <Text style={s.cta}>More Heroes</Text>
-          </Pressable>
-        ) : null}
-      </ScrollView>
+          ) : loading ? (
+            <ActivityIndicator accessibilityLabel="Searching" color={c.accent} />
+          ) : error ? (
+            <View style={s.card}>
+              <Text style={s.body}>Live profiles are temporarily unavailable.</Text>
+              <Pressable style={s.center} onPress={() => setQuery({ ...query })}>
+                <Text style={s.link}>Retry</Text>
+              </Pressable>
+              {!showDemo &&
+                priceTypes[query.pet].map((k) => {
+                  const key = k as DataPropsIndex;
+                  return query.service && query.service !== key ? null : (
+                    <View key={k} style={{ gap: 4 }}>
+                      <Text style={s.link}>{offerings[key]}</Text>
+                      <Text style={s.body}>{Data[key].description}</Text>
+                    </View>
+                  );
+                })}
+            </View>
+          ) : !live.length && !showDemo ? (
+            <Text style={s.body}>No Heroes match this search. Try another area or service.</Text>
+          ) : more ? (
+            <Pressable style={s.pill} onPress={() => setQuery({ ...query, page: query.page + 1 })}>
+              <Text style={s.cta}>More Heroes</Text>
+            </Pressable>
+          ) : null}
+          {BOOKING_DEMO && !showDemo && (
+            <Pressable
+              style={s.pill}
+              onPress={() => {
+                manual('');
+                setPreview(true);
+              }}
+            >
+              <Text style={s.cta}>Try a booking demo</Text>
+            </Pressable>
+          )}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }

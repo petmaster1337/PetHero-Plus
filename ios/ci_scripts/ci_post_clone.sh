@@ -37,6 +37,11 @@ fi
 cd ios
 # Provide both node and npm to Xcode script phases in the subsequent process.
 printf 'export NODE_BINARY="%s"\nexport PATH="%s:$PATH"\n' "$NODE_BINARY" "$dir/$package/bin" > .xcode.env.local
+if [[ "${CI_WORKFLOW:-}" == "PetHeroPlus Launch TestFlight" && "${CI_BRANCH:-}" == "release/services-20261223" ]]; then
+  echo 'export EXPO_PUBLIC_BOOKING_DEMO=1' >> .xcode.env.local
+  echo 'EXPO_PUBLIC_BOOKING_DEMO=1' >> ../.env.local
+  echo 'PetHero internal booking preview enabled'
+fi
 pod install
 test -s "Pods/Target Support Files/Pods-pethero/Pods-pethero.release.xcconfig"
 node ../tests/startup.cjs

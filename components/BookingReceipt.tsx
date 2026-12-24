@@ -3,7 +3,15 @@ import { View, Text } from 'react-native';
 import { amounts, money } from '@/constants/servicePricing';
 import { palette, ui } from '@/components/CareBrand';
 
-export function BookingReceipt({ price, estimate = false }: { price: number; estimate?: boolean }) {
+export function BookingReceipt({
+  price,
+  demo = false,
+  estimate = false,
+}: {
+  price: number;
+  demo?: boolean;
+  estimate?: boolean;
+}) {
   const bill = amounts(price);
   const rows = [
     ['Caregiver', bill.transfer],
@@ -22,11 +30,17 @@ export function BookingReceipt({ price, estimate = false }: { price: number; est
         </View>
       ))}
       <View style={[ui.between, { borderTopWidth: 1, borderColor: palette.line, paddingTop: 14 }]}>
-        <Text style={[ui.subtitle, { flex: 1, fontSize: 22 }]}>{estimate ? 'Estimated total' : 'Total'}</Text>
+        <Text style={[ui.subtitle, { flex: 1, fontSize: 22 }]}>
+          {estimate ? 'Estimated total' : 'Total'}
+        </Text>
         <Text style={[ui.subtitle, { fontWeight: 'bold' }]}>${money(bill.total)}</Text>
       </View>
-      <Text style={[ui.body, {fontSize: 13, lineHeight: 18}]}>
-        {estimate ? 'Review the final price after your Hero confirms.' : 'Your payment method is saved now. Billing follows the service.'}
+      <Text style={[ui.body, { fontSize: 13, lineHeight: 18 }]}>
+        {demo
+          ? 'Simulation only. No request is sent and no payment is taken.'
+          : estimate
+            ? 'Review the final price after your Hero confirms.'
+            : 'Your payment method is saved now. Billing follows the service.'}
       </Text>
     </View>
   );

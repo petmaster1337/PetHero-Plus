@@ -8,7 +8,8 @@ import { ui as s } from './CareBrand';
 const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
 const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 const apple = Platform.OS === 'ios' && process.env.EXPO_PUBLIC_APPLE_LOGIN === 'true';
-const google = !!webClientId && (Platform.OS === 'android' || (apple && !!iosClientId));
+const google =
+  !!webClientId && (Platform.OS === 'android' || (Platform.OS === 'ios' && !!iosClientId));
 type Credential = { provider: 'apple' | 'google'; idToken: string };
 type Generic = {
   finish: (answer: any) => Promise<void>;
@@ -104,13 +105,17 @@ export default function SocialLogin({ finish, disabled, setBusy }: Generic) {
           (['name', 'city', 'state', 'phone'] as const).map((k) => (
             <TextInput
               key={k}
-              placeholder={{ name: 'Full name', city: 'City', state: 'State (FL)', phone: 'Phone' }[k]}
+              placeholder={
+                { name: 'Full name', city: 'City', state: 'State (FL)', phone: 'Phone' }[k]
+              }
               accessibilityLabel={k}
               style={s.field}
               value={profile[k]}
               maxLength={k === 'state' ? 2 : 80}
               keyboardType={k === 'phone' ? 'phone-pad' : 'default'}
-              onChangeText={(v) => setProfile({ ...profile, [k]: k === 'state' ? v.toUpperCase() : v })}
+              onChangeText={(v) =>
+                setProfile({ ...profile, [k]: k === 'state' ? v.toUpperCase() : v })
+              }
             />
           ))
         )}
@@ -134,7 +139,7 @@ export default function SocialLogin({ finish, disabled, setBusy }: Generic) {
           onPress={() => start('apple')}
         />
       ) : null}
-      {google && (Platform.OS !== 'ios' || ready) ? (
+      {google ? (
         <GoogleSigninButton
           disabled={disabled}
           style={{ width: '100%', height: 54 }}

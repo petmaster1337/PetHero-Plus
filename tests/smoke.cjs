@@ -71,7 +71,7 @@ const jsx = (type, props) => ({ type, props });
 const react = {
   useState(x) {
     let i = idx++;
-    if (!(i in states)) states[i] = x;
+    if (!(i in states)) states[i] = typeof x === 'function' ? x() : x;
     return [states[i], (v) => (states[i] = typeof v === 'function' ? v(states[i]) : v)];
   },
   useRef(x) {
@@ -94,6 +94,7 @@ const auth = () => ({
   methods: { setChoice: (c) => (selection = c) },
 });
 const native = {
+  useWindowDimensions:()=>({width:390}),
   AppState: { currentState: 'active' },
   StyleSheet: { create: (x) => x },
   Platform: {
@@ -239,16 +240,35 @@ async function main() {
   pass('index → initial → login → guest');
   mocks['@/constants/Services'] = load('constants/Services.tsx');
   mocks['@/constants/Constants'].TRANSACTION_FEE = 0.04;
+  const previews = mocks['@/components/HeroPreview'] = load('components/HeroPreview.tsx');
+  function detail(props) {
+    const parent = [states,idx];
+    states = [];
+    return () => {
+      idx=0;
+      const page=previews.HeroProfile(props);
+      return {page,restore:()=>{[states,idx]=parent;}};
+    };
+  }
   let guest = screen('app/(auth)/explore.tsx');
   find(guest(), (x) => x.type === 'Input').onChangeText('Boston');
-  press(guest(), 'Search');
+  find(guest(), x=>x.props?.accessibilityLabel==='Search').onPress();
+  assert(!nodes(guest()).includes('Cats'));
+  find(guest(), x=>x.props?.accessibilityLabel==='Filters').onPress();
   press(guest(), 'Cats');
   guest();
   await new Promise(setImmediate);
   assert(!nodes(guest()).includes('Dog walking'));
-  assert(nodes(guest()).includes('Boston'));
+  const liveCard=find(guest(),x=>x.type===previews.ProfileCard);
+  assert.equal(liveCard.hero.city, 'Boston');
+  assert(!previews.isSample(liveCard.hero));
   assert.equal(gps, 0);
-  press(guest(), 'Sign in to book');
+  liveCard.open();
+  const props=find(guest(),x=>x.type===previews.HeroProfile);
+  const live=detail(props)();
+  press(live.page,'Sign in to book');
+  live.restore();
+  props.close();
   assert.equal(route, '/(auth)/loginScreen');
   assert.equal(selection.id, 'hero');
   assert.equal(selection.service, 'visit');
@@ -260,6 +280,82 @@ async function main() {
   pass('location denial keeps list');
   await new Promise(setImmediate);
   granted = true;
+  const originalAuth=mocks['@/providers/AuthProvider'].useAuth;
+  const writes=[];
+  const profiles=[];
+  mocks['@/providers/AuthProvider'].useAuth=()=>({choice:selection,methods:{
+    updateSession:()=>{},setUser:()=>{},setPets:()=>{},setToken:()=>{}
+  }});
+  mocks['@react-native-async-storage/async-storage']={multiSet:async entries=>writes.push(...entries)};
+  mocks['expo-crypto']={randomUUID:()=> 'signup-uid'};
+  mocks['@/services/user.service'].createUser=async data=>profiles.push(data);
+  mocks['@/services/user.service'].isUsedEmail=async email=>email==='used@example.com';
+  mocks['@/services/auth']={login:async()=>({token:'session',user:{_id:'example',password:'secret',token:'old-token'}})};
+  const signup=screen('app/(auth)/registerScreen.tsx');
+  const input=(label,value)=>find(signup(),x=>x.props?.accessibilityLabel===label).onChangeText(value);
+  input('Full name','Sample');
+  input('Email address','USED@example.com');
+  input('Password','secret');
+  await press(signup(),'Continue');
+  assert(nodes(signup()).some(v=>String(v).includes('already registered')));
+  input('Email address','  SAMPLE@example.com ');
+  await press(signup(),'Continue');
+  input('Phone','4075550123');
+  input('Street address','Test address');
+  input('City','Orlando');
+  await press(signup(),'Create account');
+  assert.equal(profiles.length,0);
+  find(signup(),x=>x.props?.accessibilityLabel==='State').onPress();
+  press(signup(),'FL');
+  await press(signup(),'Create account');
+  assert.equal(profiles.length,1);
+  assert.equal(profiles[0].email,'sample@example.com');
+  assert.equal(profiles[0].state,'FL');
+  assert.equal(gps,0);
+  assert.equal(route,'/(tabs)/petHero');
+  assert.equal(JSON.stringify(Object.fromEntries(writes)).includes('secret'),false);
+  assert.equal(JSON.stringify(Object.fromEntries(writes)).includes('old-token'),false);
+  mocks['@/providers/AuthProvider'].useAuth=originalAuth;
+  pass('two-step registration, duplicate, validation, session and booking continuation');
+  const flags=mocks['@/constants/featureFlags'];
+  assert.equal(flags.BOOKING_DEMO,false);
+  flags.BOOKING_DEMO=true;
+  const realDiscover=mocks['@/services/directory'].discover;
+  mocks['@/services/directory'].discover=async()=>{throw new Error('offline')};
+  const demo=screen('app/(auth)/explore.tsx');
+  demo();
+  await new Promise(setImmediate);
+  const cards=nodes(demo()).filter(x=>x.type===previews.ProfileCard);
+  assert.deepEqual(cards.map(x=>x.props.hero.name),['Fernando','Jefferson']);
+  selection=undefined;
+  route='';
+  for (const card of cards) {
+    const hero=card.props.hero;
+    assert(!previews.services(hero,'cats').includes('walk'));
+    card.props.open();
+    const profile=find(demo(),x=>x.type===previews.HeroProfile);
+    profile.select(hero,'hotel');
+    const render=detail(profile);
+    press(render().page,'Try a booking');
+    const receipt=()=>find(render().page,x=>x.type===mocks['@/components/BookingReceipt'].BookingReceipt);
+    assert(receipt().demo);
+    const rate=receipt().price;
+    assert.equal(rate,hero.name==='Fernando'?35:20);
+    find(render().page,x=>x.props?.accessibilityLabel==='Longer').onPress();
+    assert.equal(receipt().price,rate*2);
+    press(render().page,'Simulate booking');
+    const finished=render();
+    assert(nodes(finished.page).includes('Demo complete.'));
+    press(finished.page,'Browse more Heroes');
+    finished.restore();
+    assert.equal(selection,undefined);
+    assert.equal(route,'');
+    assert.equal(posts.length,0);
+    assert.equal(gps,0);
+  }
+  flags.BOOKING_DEMO=false;
+  mocks['@/services/directory'].discover=realDiscover;
+  pass('both sample profiles, multiple units, no auth, payment or booking handoff');
   for (let path of [
     '(tabs)/petStore',
     'user/cart',

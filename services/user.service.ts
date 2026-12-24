@@ -62,14 +62,9 @@ export const getUserByUid = async (uid: string) => {
 };
 
 export const createUser = async (userData: any) => {
-  try {
-    const response = await axios.post(BASE_URL, userData);
-    return response.data;
-  } catch (error:any) {
-    console.log('Error creating user:', error);
-    console.log(error.message)
-    throw error;
-  }
+  const response = await axios.post(BASE_URL, userData);
+  return response.data;
+
 };
 
 
@@ -163,15 +158,9 @@ export const getUserByHeroId = async (heroId: any) => {
 
 }
 export const isUsedEmail = async (email: string) => {
-  try {
-    const response = await axios.get(`${ BASE_URL }/check/email/${ email }?ts=${Date.now()}`);
-    return (response.data);
-  } catch (error) {
-      console.log('Error is:', error, `${ BASE_URL }/check/email/${ email }?ts=${Date.now()}`);
-      throw error;
-  }
-
-}
+  const response = await axios.get(`${BASE_URL}/check/email/${encodeURIComponent(email)}?ts=${Date.now()}`);
+  return response.data;
+};
 export const getUser = async () => {
   try {
     const userString = await AsyncStorage.getItem('user');

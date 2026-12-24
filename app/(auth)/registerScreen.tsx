@@ -1,635 +1,361 @@
-// Updated RegisterScreen
-// Maintains all existing behavior and ADDS a State selection step before City
-
-import React, { useState, useEffect } from 'react';
-import { View, Image, Text, TextInput, StyleSheet, TouchableOpacity, ActivityIndicator, Platform } from 'react-native'
-import { useRouter } from 'expo-router';
+import React, { useState } from 'react';
+import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  TextInputProps,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Colors, altitudo, latitudo } from '@/constants/Constants';
-import { FontAwesome } from '@expo/vector-icons';
-import { StatusBar } from 'expo-status-bar';
+import { Image } from 'expo-image';
+import { randomUUID } from 'expo-crypto';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useAuth } from '@/providers/AuthProvider';
 import { createUser, isUsedEmail } from '@/services/user.service';
-import { login,getToken } from "@/services/auth";
-import AsyncStorage from "@react-native-async-storage/async-storage"
+import { login, getToken } from '@/services/auth';
 import { uploadImage } from '@/services/event.service';
-import * as Location from "expo-location";
+import { palette as c, ui as s } from '@/components/CareBrand';
 
-const RegisterScreen = () => {
-    const SIZE_HEADER = altitudo(10);
-    const router = useRouter();
-    const { methods,choice } = useAuth();
-
-    const [email, setEmail] = useState('');
-    const [name, setName] = useState('');
-
-    // NEW
-    const [stateRegion, setStateRegion] = useState('');
-    const [showStateModal, setShowStateModal] = useState(false);
-
-    const US_STATES = [
-        'AL','AK','AZ','AR','CA','CO','CT','DE','FL','GA',
-        'HI','ID','IL','IN','IA','KS','KY','LA','ME','MD',
-        'MA','MI','MN','MS','MO','MT','NE','NV','NH','NJ',
-        'NM','NY','NC','ND','OH','OK','OR','PA','RI','SC',
-        'SD','TN','TX','UT','VT','VA','WA','WV','WI','WY'
-    ];
-
-    const [city, setCity] = useState('');
-    const [phone, setPhone] = useState('');
-    const [ field_email_color, setField_email_color] = useState(Colors.black);
-    const [ field_editable, setField_editable] = useState(true);
-    const [lat, setLat] = useState(122.000234);
-    const [long, setLong] = useState(-41.012232);
-    const [image, setImage] = useState('');
-    const [address, setAddress] = useState('');
-    const [password, setPassword] = useState('');
-    const [uid, setUid] = useState<string>('');
-    const [stage, setStage] = useState(1);
-    const [showPassword, setShowPassword] = useState(false);
-
-    const generateUid = () => {
-        const time = Number(new Date().getTime());
-        return (Math.floor((Math.random() * Math.pow(32, 6)) + (Math.random() * Math.pow(32, 6)) + (Math.random() * Math.pow(32, 6) + time))).toString(32);
-    };
-    const getUserUid = async () => {
-        setUid(generateUid());
-        return Promise.resolve(true);
+const regions =
+  'AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY'.split(
+    ' ',
+  );
+const initial = {
+  name: '',
+  email: '',
+  password: '',
+  phone: '',
+  address: '',
+  city: '',
+  state: '',
+  image: '',
+};
+export default function RegisterScreen() {
+  const router = useRouter();
+  const { methods, choice } = useAuth();
+  const [uid] = useState(() => randomUUID());
+  const [data, setData] = useState(initial);
+  const [details, setDetails] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [visible, setVisible] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [created, setCreated] = useState(false);
+  function update(key: keyof typeof data, value: string) {
+    setData((old) => ({ ...old, [key]: value }));
+    setError('');
+  }
+  function back() {
+    if (details && !created) {
+      setDetails(false);
+      setError('');
+      setPicker(false);
+    } else if (router.canGoBack()) router.back();
+    else router.replace('/(auth)/loginScreen');
+  }
+  async function photo() {
+    setBusy(true);
+    try {
+      const token = await getToken();
+      if (!token) throw new Error();
+      const url = await uploadImage('user', uid, token);
+      if (url) update('image', url);
+    } catch {
+      setError('Photo upload failed. Try again or add one later.');
+    } finally {
+      setBusy(false);
     }
-
-    const pickImage = async () => {
-        const token = await getToken();
-        if (uid.length < 3) {
-            await getUserUid();
-        }
-        let newImage: any = await uploadImage("user", uid, `${token}`);
-        if (newImage) {
-            setImage('');
-            setTimeout(() => {
-                setImage(newImage);
-            }, 20);
-        }
-
+  }
+  async function submit() {
+    if (busy) return;
+    if (created) return back();
+    const { password, image, state } = data;
+    const name = data.name.trim(),
+      email = data.email.trim().toLowerCase(),
+      phone = data.phone.trim(),
+      address = data.address.trim(),
+      city = data.city.trim();
+    if (!name) return setError('Enter your name.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return setError('Enter a valid email address.');
+    if (password.length < 6) return setError('Use at least 6 characters for your password.');
+    if (details) {
+      if (phone.replace(/\D/g, '').length < 8)
+        return setError('Enter your phone number with area code.');
+      if (!address || !city || !regions.includes(state))
+        return setError('Enter your street address, city and state.');
     }
-
-    const manageImage = () => {
-        setStage(3);        
+    setError('');
+    setBusy(true);
+    let saved = false;
+    try {
+      if (!details) {
+        if (await isUsedEmail(email))
+          return setError('This email is already registered. Sign in instead.');
+        setDetails(true);
+        return;
+      }
+      await createUser({
+        token: '',
+        uid,
+        name,
+        state,
+        city,
+        address,
+        lat: 0,
+        long: 0,
+        image,
+        email,
+        password,
+        phone,
+        history: [],
+      });
+      saved = true;
+      setCreated(true);
+      const session = await login(email, password);
+      if (!session?.token || !session?.user?._id) throw new Error();
+      const { password: ignored, token: old, ...profile } = session.user;
+      await AsyncStorage.multiSet([
+        ['token', session.token],
+        ['user', JSON.stringify(profile)],
+        ['pets', '[]'],
+      ]);
+      methods.updateSession(profile);
+      methods.setToken(session.token);
+      methods.setUser(profile);
+      methods.setPets([]);
+      router.replace(choice ? '/(tabs)/petHero' : '/(tabs)');
+    } catch {
+      setError(
+        saved
+          ? 'Your account is ready. Please sign in with email.'
+          : details
+            ? 'Could not create your account. Check your details and try again.'
+            : 'Could not check your email. Try again.',
+      );
+    } finally {
+      setBusy(false);
     }
-
-    const goBack = () => {
-        router.replace("/(auth)/loginScreen");
-    }
-
-    // const getCurrentLocation = async () =>{
-    //     let { status } = await Location.requestForegroundPermissionsAsync();
-    //     let newLocation = await Location.getCurrentPositionAsync({});
-    //     setLat(newLocation.coords.latitude)
-    //     setLong(newLocation.coords.longitude)
-    // }
-    
-    const setAnyLocation = () => {
-        setLat(0.00);
-        setLong(0.00);
-    }
-    useEffect (() => {
-        setUid(generateUid());
-    }, []);
-
-    useEffect(() => {
-        setAnyLocation();
-    }, [image])
-
-    const emailCheck = async () => {
-        if (email.match(/^[a-z0-9._%+-]+\@[a-z0-9.-]+\.[a-z]{2,10}$/i)) {
-        const used = await isUsedEmail(email);
-            if (used) {
-                setField_editable(false);
-                setField_email_color(Colors.redish);
-                let tempMail = email;
-                setEmail('Email Already Used!');
-                setTimeout(() => {
-                    setEmail(tempMail);
-                    setField_editable(true);
-                    setField_email_color(Colors.black);
-                }, 1500);
-
-            } else {
-                setStage(8);
-            }
-        } else {
-                setField_editable(false);
-                setField_email_color(Colors.redish);
-                let tempMail = email;
-                setEmail('Invalid Email!');
-                setTimeout(() => {
-                    setEmail(tempMail);
-                    setField_editable(true);
-                    setField_email_color(Colors.black);
-                }, 1500);
-        };
-    }
-    const insertUser = async () => {
-        if (!uid) {
-            await getUserUid()
-        }
-            let user = {
-                token: '',
-                uid: uid,
-                name,
-                state: stateRegion,
-                city,
-                address,
-                lat,
-                long,
-                image,
-                email,
-                password,
-                phone,
-                history: []
-            };
-            try {
-                const {password:pass,...details}=user;
-                await createUser({...details,password:pass,email:email.trim().toLowerCase()});
-                const session=await login(email.trim().toLowerCase(),pass);
-                if(!session?.token || !session?.user?._id)throw new Error();
-                const {password:ignored,token:old,...profile}=session.user;
-                await AsyncStorage.multiSet([['token',session.token],['user',JSON.stringify(profile)],['pets','[]']]);
-                methods.updateSession(profile);methods.setToken(session.token);methods.setUser(profile);methods.setPets([]);
-                router.replace(choice?'/(tabs)/petHero':'/(tabs)');
-            }catch{alert('Unable to complete sign-up. If you already have an account, sign in.')}
-    };
-
-
+  }
+  function field(key: keyof typeof initial, label: string, props: TextInputProps) {
     return (
-        <SafeAreaView style={Platform.OS === 'android' ? [styles.container, { paddingTop: SIZE_HEADER }] : styles.container}>
-            <StatusBar style='dark' animated />
-
-                <View style={{ flex: 65, gap: altitudo(2) }}>
-                {stage === 1 ? ( 
-
-                    <View style={styles.contW}>
-                        <View style={styles.contWRow}>
-                            <View style={{ flex: 2 }}>
-                                <Text style={styles.textH2}>Name</Text>
-                            </View>
-                            <View style={{ flex: 8, flexDirection: 'row', gap: altitudo(2) }}>
-                                <TextInput
-                                    style={styles.textName}
-                                    value={name}
-                                    onChangeText={(newValue) => { setName(newValue) }}
-                                    placeholder="enter your name"
-                                    placeholderTextColor={Colors.g3}
-                                    autoCorrect={false}
-                                    multiline
-                                    maxLength={30}
-                                    keyboardType='default'
-                                />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <TouchableOpacity onPress={() => { setStage(2) }}>
-                                    {!name || name.length < 5 ? null : <FontAwesome name="check" size={altitudo(4)} color='black' />}
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-
-                    </View>
-
-                ): stage === 2 ? ( 
-                    <View style={styles.contW}>
-                        <View style={styles.contWRow}>
-                            <View style={{ flex: 2 }}>
-                                <Text style={styles.textH2}>Profile Picture</Text>
-                                    <TouchableOpacity onPress={pickImage} style={{margin: 'auto', borderRadius: 4, backgroundColor: Colors.primary, width: 300, height: 40, paddingTop: 5}}>
-                                    <Text style={{width: 300, height: 40, fontSize: 20, textAlign: 'center'}}>Select Image</Text>
-                                    </TouchableOpacity>
-                                    {image && (
-                                    <View>
-                                        <Image source={{ uri: `${image}?ts=${Date.now()}` }} style={{ width: 300, height: 300, marginLeft: 'auto', marginRight: 'auto', marginTop: 10, marginBottom: 10 }} />
-                                        <TouchableOpacity onPress={manageImage} style={{margin: 'auto', borderRadius: 4, backgroundColor: Colors.primary, width: 300, height: 40, paddingTop: 5}}>
-                                            <Text style={{width: 300, height: 40, fontSize: 20, textAlign: 'center'}}>Send Image</Text>
-                                        </TouchableOpacity>
-                                    </View>
-                                    )}
-                        </View>
-                    </View>
+      <View key={key} style={{ gap: 7, flexGrow: 1, flexShrink: 1 }}>
+        <Text style={{ fontSize: 14, color: c.ink, fontWeight: '600' }}>{label}</Text>
+        <View style={[s.row, s.field]}>
+          <TextInput
+            {...props}
+            editable={!busy && !created}
+            accessibilityLabel={label}
+            value={data[key]}
+            onChangeText={(v) => update(key, v)}
+            placeholderTextColor="#847e76"
+            style={{ flex: 1, minWidth: 0, minHeight: 50, fontSize: 16, color: c.ink }}
+          />
+          {key === 'password' && (
+            <Pressable
+              style={s.center}
+              accessibilityRole="button"
+              accessibilityLabel={visible ? 'Hide password' : 'Show password'}
+              onPress={() => setVisible(!visible)}
+            >
+              <Ionicons
+                size={21}
+                color={c.muted}
+                name={visible ? 'eye-off-outline' : 'eye-outline'}
+              />
+            </Pressable>
+          )}
+        </View>
+      </View>
+    );
+  }
+  return (
+    <SafeAreaView style={s.screen}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          key={details ? 'details' : 'account'}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={s.page}
+        >
+          <View style={s.between}>
+            <Pressable
+              accessibilityLabel="Back"
+              accessibilityRole="button"
+              disabled={busy}
+              style={[s.center, { width: 44, backgroundColor: c.cream, borderRadius: 23 }]}
+              onPress={back}
+            >
+              <Ionicons name="arrow-back" size={22} color={c.ink} />
+            </Pressable>
+            <Text style={s.label}>{details ? '02 / 02   Contact' : '01 / 02   Account'}</Text>
+          </View>
+          <View style={s.row}>
+            {[true, details].map((filled, i) => (
+              <View
+                key={i}
+                style={{
+                  height: 4,
+                  flex: 1,
+                  borderRadius: 4,
+                  backgroundColor: filled ? c.orange : c.line,
+                }}
+              />
+            ))}
+          </View>
+          <View style={[s.between, { paddingVertical: 6 }]}>
+            <Text style={[s.title, { flex: 1, fontSize: 37, lineHeight: 42 }]}>
+              {details ? 'A little more' : 'Create your'}
+              {'\n'}
+              <Text style={s.italic}>{details ? 'about you.' : 'account.'}</Text>
+            </Text>
+            {!details && (
+              <Image
+                source={require('@/assets/images/olive.webp')}
+                style={{ width: 82, height: 92, borderRadius: 42 }}
+              />
+            )}
+          </View>
+          {!details ? (
+            <>
+              {field('name', 'Full name', {
+                autoCapitalize: 'words',
+                autoComplete: 'name',
+                maxLength: 60,
+                placeholder: 'First and last name',
+              })}
+              {field('email', 'Email address', {
+                autoCapitalize: 'none',
+                keyboardType: 'email-address',
+                autoCorrect: false,
+                autoComplete: 'email',
+                placeholder: 'you@example.com',
+              })}
+              {field('password', 'Password', {
+                secureTextEntry: !visible,
+                autoComplete: 'new-password',
+                autoCapitalize: 'none',
+                placeholder: 'At least 6 characters',
+                onSubmitEditing: submit,
+              })}
+            </>
+          ) : (
+            <>
+              <Pressable
+                disabled={busy || created}
+                style={s.row}
+                onPress={photo}
+                accessibilityRole="button"
+              >
+                {data.image ? (
+                  <Image
+                    source={{ uri: data.image }}
+                    style={{ width: 52, height: 52, borderRadius: 26 }}
+                  />
+                ) : (
+                  <View
+                    style={[
+                      s.center,
+                      { width: 52, height: 52, borderRadius: 26, backgroundColor: c.cream },
+                    ]}
+                  >
+                    <Ionicons name="camera-outline" color={c.accent} size={24} />
+                  </View>
+                )}
+                <Text style={s.link}>{data.image ? 'Change photo' : 'Add a photo'}</Text>
+                <Text style={{ color: c.muted }}>Optional</Text>
+              </Pressable>
+              {field('phone', 'Phone', {
+                autoComplete: 'tel',
+                keyboardType: 'phone-pad',
+                placeholder: '(407) 555-0123',
+                maxLength: 22,
+              })}
+              {field('address', 'Street address', {
+                autoComplete: 'street-address',
+                autoCapitalize: 'words',
+                placeholder: 'Street and unit number',
+              })}
+              <View style={s.row}>
+                {field('city', 'City', { autoCapitalize: 'words', placeholder: 'City' })}
+                <View style={{ gap: 7 }}>
+                  <Text style={{ fontSize: 14, fontWeight: '600' }}>State</Text>
+                  <Pressable
+                    disabled={busy || created}
+                    accessibilityRole="button"
+                    accessibilityLabel="State"
+                    accessibilityState={{ expanded: picker }}
+                    onPress={() => setPicker(!picker)}
+                    style={[s.row, s.field]}
+                  >
+                    <Text style={{ fontSize: 16 }}>{data.state || 'Select'}</Text>
+                    <Ionicons name="chevron-down" size={16} />
+                  </Pressable>
                 </View>
-
-                ): stage === 3 ? ( 
-
-                    // NEW STEP: STATE / REGION (PRODUCTION SELECTOR)
-                    <View style={styles.contW}>
-                        {!showStateModal ? (
-                        <View style={styles.contWRow}>
-                                <Text style={[styles.textH2, {width: latitudo(15), color: Colors.black}]}>State</Text>
-                                <TouchableOpacity
-                                    style={[{flexDirection: 'row', width: latitudo(45), height: 40, borderWidth: 1, borderColor: Colors.g4, borderRadius: 9}]}
-                                    onPress={() => setShowStateModal(true)}
-                                >
-                                    <Text style={[styles.dropdownText, {color: Colors.black, margin: 10}]}>
-                                        {stateRegion || 'Select State'}
-                                    </Text>
-                                    <FontAwesome name="chevron-down" size={altitudo(2)} color={Colors.black} style={{alignSelf: 'center', marginLeft: 'auto', marginRight: 6 }}/>
-                                </TouchableOpacity>
-                                <TouchableOpacity onPress={() => { setStage(4) }} style={{marginLeft: 'auto'}}>
-                                    {!stateRegion ? null : <FontAwesome name="check" size={altitudo(4)} color='black'/>}
-                                </TouchableOpacity>
-                        </View>
-
-                        ) : (
-                            <View style={styles.modalOverlay}>
-                                <View style={styles.modalCard}>
-                                    <Text style={styles.modalTitle}>Select your state</Text>
-
-                                    <View style={styles.modalGrid}>
-                                        {US_STATES.map((st) => (
-                                            <TouchableOpacity
-                                                key={st}
-                                                style={styles.modalOption}
-                                                onPress={() => {
-                                                    setStateRegion(st);
-                                                    setShowStateModal(false);
-                                                }}
-                                            >
-                                                <Text style={styles.modalOptionText}>{st}</Text>
-                                            </TouchableOpacity>
-                                        ))}
-                                    </View>
-                                </View>
-                            </View>
-                        )}
-                    </View>
-                    
-                ): stage === 4 ? ( 
-
-                    // CITY (shifted from stage 3)
-                    <View style={styles.contW}>
-                        <View style={styles.contWRow}>
-                            <View style={{ flex: 2 }}>
-                                <Text style={styles.textH2}>City</Text>
-                            </View>
-                            <View style={{ flex: 8, flexDirection: 'row', gap: altitudo(2) }}>
-                                <TextInput
-                                    style={styles.textName}
-                                    value={city}
-                                    onChangeText={(newValue) => { setCity(newValue) }}
-                                    placeholder="Your City"
-                                    placeholderTextColor={Colors.g3}
-                                    autoCorrect={false}
-                                    multiline
-                                    maxLength={50}
-                                    keyboardType='default'
-                                />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <TouchableOpacity onPress={() => { setStage(5) }}>
-                                    {!city || city.length < 4 ? null : <FontAwesome name="check" size={altitudo(4)} color='black' />}
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-                    </View>
-                    
-                ): stage === 5 ? ( 
-
-                    <View style={styles.contW}>
-                        <View style={styles.contWRow}>
-                            <View style={{ flex: 2 }}>
-                                <Text style={styles.textH2}>Address</Text>
-                            </View>
-                            <View style={{ flex: 8, flexDirection: 'row', gap: altitudo(2) }}>
-                                <TextInput
-                                    style={styles.textName}
-                                    value={ address }
-                                    onChangeText={(newValue) => { setAddress(newValue) }}
-                                    placeholder="123 Street"
-                                    placeholderTextColor={Colors.g3}
-                                    autoCorrect={false}
-                                    multiline
-                                    numberOfLines={2}
-                                    maxLength={100}
-                                    keyboardType='default'
-                                />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <TouchableOpacity onPress={() => { setStage(6) }}>
-                                    {!address || address.length < 2 ? null : <FontAwesome name="check" size={altitudo(4)} color='black' />}
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-                    </View>
-
-                ): stage === 6 ? (
-
-                    <View style={styles.contW}>
-                        <View style={styles.contWRow}>
-                            <View style={{ flex: 2 }}>
-                                <Text style={styles.textH2}>Phone</Text>
-                            </View>
-                            <View style={{ flex: 8, flexDirection: 'row', gap: altitudo(2) }}>
-                                <TextInput
-                                    style={styles.textName}
-                                    value={phone}
-                                    onChangeText={(newValue) => { setPhone(newValue) }}
-                                    placeholder="Your Phone"
-                                    placeholderTextColor={Colors.g3}
-                                    autoCorrect={false}
-                                    multiline
-                                    maxLength={30}
-                                    keyboardType="numeric"
-                                />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <TouchableOpacity onPress={() => { setStage(7) }}>
-                                    {!phone || phone.length < 8 ? null : <FontAwesome name="check" size={altitudo(4)} color='black' />}
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-                    </View>
-
-                ): stage === 7 ? (
-
-                    <View style={styles.contW}>
-                        <View style={styles.contWRow}>
-                            <View style={{ flex: 2 }}>
-                                <Text style={styles.textH2}>Email</Text>
-                            </View>
-                            <View style={{ flex: 8, flexDirection: 'row', gap: altitudo(2) }}>
-                                <TextInput
-                                    style={[styles.textName,{color: field_email_color}]}
-                                    value={email}
-                                    onChangeText={(newValue) => { setEmail(newValue.toLowerCase()) }}
-                                    placeholder="Your Email"
-                                    autoCorrect={false}
-                                    multiline
-                                    editable={field_editable}
-                                    maxLength={200}
-                                    keyboardType="email-address"
-                                />
-                            </View>
-                            <View style={{ flex: 1 }}>
-                                <TouchableOpacity onPress={() => { emailCheck() }}>
-                                    {!email || email.length < 8 ? null : <FontAwesome name="check" size={altitudo(4)} color='black' />}
-                                </TouchableOpacity>
-                            </View>
-                        </View>
-                    </View>
-
-                ): stage > 7 ? (
-                    <View>
-                        <View style={styles.contW}>
-                            <View style={styles.contWRow}>
-                                <View style={{ flex: 2 }}>
-                                    <Text style={styles.textH2}>Password</Text>
-                                </View>
-                                <View style={{ flex: 8, flexDirection: 'row', gap: altitudo(2) }}>
-                                    <TextInput
-                                        style={[styles.textName,{ marginLeft: 25}]}
-                                        value={password}
-                                        onChangeText={setPassword}
-                                        autoCapitalize="none"
-                                        placeholder="Your Password"
-                                        placeholderTextColor={Colors.g3}
-                                        autoCorrect={false}
-                                        multiline={false}
-                                        secureTextEntry={!showPassword}
-                                        maxLength={50}
-                                        keyboardType="visible-password"
-                                    />
-                                    <TouchableOpacity
-                                        onPress={() => setShowPassword(prev => !prev)}
-                                        style={{ paddingHorizontal: altitudo(1) }}
-                                    >
-                                        <FontAwesome
-                                        name={showPassword ? 'eye' : 'eye-slash'}
-                                        size={altitudo(2.5)}
-                                        color={Colors.g2}
-                                        style={{marginTop: 15}}
-                                    />
-                                    </TouchableOpacity>
-                                </View>
-                                <View style={{ flex: 1 }}>
-                                    <TouchableOpacity onPress={() => { setStage(9) }}>
-                                        {!password || password.length < 6 ? null : <FontAwesome name="check" size={altitudo(4)} color='black' />}
-                                    </TouchableOpacity>
-                                </View>
-                            </View>
-                        </View>
-                        {stage ===9 ?(
-                        <TouchableOpacity
-                            style={ (!name || !stateRegion || !city || !address || !email || !phone || !password) ? [styles.buttonAdduser] : styles.buttonAdduser}
-                            onPressOut={insertUser}
-                            disabled={(!name || !stateRegion || !city || !address || !email || !phone ||!password) ? true : false}
-                        >
-                            <Text style={styles.textButton}> Add User </Text>
-                        </TouchableOpacity>
-                        ):null}
-                    </View>
-                ) : null 
-                }
-                    <View style={{marginTop: 50, marginLeft: 10}}>
-                        <TouchableOpacity
-                            onPressOut={goBack}
-                        >
-                            <Text style={{fontSize: altitudo(2.15), color: Colors.primary, fontWeight: 'bold'}}>Return</Text>
-                        </TouchableOpacity>
-                    </View>
-
-            </View>
-
-
-        </SafeAreaView >
-    )
+              </View>
+              {picker && (
+                <View style={[s.card, { flexDirection: 'row', flexWrap: 'wrap', gap: 4 }]}>
+                  {regions.map((code) => (
+                    <Pressable
+                      key={code}
+                      style={[
+                        s.center,
+                        {
+                          width: 44,
+                          backgroundColor: code === data.state ? c.cream : 'white',
+                          borderRadius: 14,
+                        },
+                      ]}
+                      onPress={() => {
+                        update('state', code);
+                        setPicker(false);
+                      }}
+                    >
+                      <Text style={s.link}>{code}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              )}
+            </>
+          )}
+          {error !== '' && (
+            <Text accessibilityRole="alert" style={[s.body, { color: '#a23b19' }]}>
+              {error}
+            </Text>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            disabled={busy}
+            style={[s.pill, s.row, { backgroundColor: c.orange, marginTop: 6 }]}
+            onPress={submit}
+          >
+            {busy ? (
+              <ActivityIndicator color={c.ink} />
+            ) : (
+              <>
+                <Text style={[s.cta, { color: c.ink }]}>
+                  {created ? 'Sign in' : details ? 'Create account' : 'Continue'}
+                </Text>
+                <Ionicons name="arrow-forward" size={18} />
+              </>
+            )}
+          </Pressable>
+          {!details && (
+            <Pressable disabled={busy} style={s.center} onPress={back}>
+              <Text style={s.body}>
+                Already a member? <Text style={s.link}>Sign in</Text>
+              </Text>
+            </Pressable>
+          )}
+        </ScrollView>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
+  );
 }
-
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: 'white',
-        paddingHorizontal: latitudo(5),
-    },
-
-    contCard: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: latitudo(2),
-        borderColor: Colors.g3,
-        borderRadius: latitudo(5),
-        paddingTop: altitudo(1),
-        paddingBottom: altitudo(2),
-        backgroundColor: 'white',
-    },
-
-    buttonTag: {
-        borderWidth: StyleSheet.hairlineWidth,
-        paddingHorizontal: altitudo(1.618),
-        marginTop: altitudo(1),
-        borderRadius: altitudo(1)
-    },
-
-    contW: {
-        width: '100%',
-        backgroundColor: 'white',
-        paddingHorizontal: latitudo(5),
-        borderRadius: altitudo(3),
-        paddingVertical: altitudo(2 * 1.618),
-        gap: altitudo(2),
-        borderWidth: StyleSheet.hairlineWidth,
-        padding: latitudo(2),
-    },
-    
-    contWOff: {
-        backgroundColor: Colors.g4,
-        borderWidth: StyleSheet.hairlineWidth,
-    },
-
-    contWRow: {
-        flexDirection: 'row',
-        alignItems: 'center',
-    },
-
-    contButton: {
-        flex: 1,
-        flexDirection: 'row',
-        justifyContent: 'center',
-        alignItems: 'center',
-        height: altitudo(5),
-        backgroundColor: 'white',
-        borderWidth: StyleSheet.hairlineWidth,
-        borderRadius: 12,
-        gap: altitudo(1),
-        elevation: 4,
-    },
-
-    contButtonActive: {
-        backgroundColor: 'black',
-        borderWidth: 0,
-        elevation: 1,
-    },
-
-    buttonAdduser: {
-        alignSelf: 'center',
-        alignItems: 'center',
-        paddingVertical: 10,
-        borderRadius: 12,
-        marginVertical: altitudo(5),
-        width: '61.8%',
-        backgroundColor: Colors.primary,
-    },
-
-    textH2: {
-        fontFamily: 'mon-b',
-        fontSize: 14,
-        width: 75,
-    },
-
-    textUsertype: {
-        fontFamily: 'mon',
-        color: Colors.g2,
-        fontSize: 14,
-    },
-
-    textButton: {
-        fontFamily: 'mon-sb',
-        color: 'white',
-        fontSize: altitudo(1.6),
-    },
-
-    textTag: {
-        fontFamily: 'mon',
-        fontSize: altitudo(1.6),
-    },
-
-    textName: {
-        textAlign: 'center',
-        color: 'black',
-        fontSize: altitudo(3),
-        fontFamily: 'mon',
-        flex: 1,
-    },
-
-    // DROPDOWN / MODAL STYLES
-    dropdown: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: Colors.g3,
-        borderRadius: 12,
-        paddingVertical: altitudo(1.2),
-        paddingHorizontal: altitudo(2),
-        textAlign: 'left',
-        width: '100%',
-        backgroundColor: 'white',
-    },
-
-    dropdownText: {
-        fontFamily: 'mon',
-        fontSize: altitudo(2),
-        color: Colors.g2,
-    },
-
-    modalOverlay: {
-        position: 'relative',
-        justifyContent: 'center',
-        alignItems: 'center',
-        zIndex: 10,
-    },
-
-    modalCard: {
-        width: '90%',
-        backgroundColor: 'white',
-        borderRadius: 16,
-        padding: altitudo(2),
-        elevation: 10,
-        height: 'auto',
-        marginBottom: -5,
-    },
-
-    modalTitle: {
-        fontFamily: 'mon-b',
-        fontSize: 18,
-        textAlign: 'center',
-        padding: 0,
-        height: 60,
-    },
-
-    modalGrid: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'center',
-        gap: altitudo(1),
-    },
-
-    modalOption: {
-        width: 40,
-        height: 25,
-        paddingTop: 2.5,
-        marginTop: 0,
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: Colors.g2,
-        borderRadius: 10,
-        alignItems: 'center',
-    },
-
-    modalOptionText: {
-        fontFamily: 'mon-sb',
-        fontSize: 13,
-        color: Colors.black,
-    },
-
-    modalClose: {
-        marginTop: altitudo(2),
-        alignSelf: 'center',
-        paddingVertical: altitudo(1),
-        paddingHorizontal: altitudo(4),
-        borderRadius: 12,
-        backgroundColor: Colors.primary,
-    },
-
-    modalCloseText: {
-        fontFamily: 'mon-sb',
-        color: 'white',
-        fontSize: altitudo(1.8),
-    },
-});
-
-export default RegisterScreen;

@@ -1,7 +1,11 @@
+import { Image } from 'expo-image';
+import { Ionicons } from '@expo/vector-icons';
+import { BOOKING_DEMO } from '@/constants/featureFlags';
 import { amounts, money } from '@/constants/servicePricing';
 import React, { useState } from 'react';
 import {
   ActivityIndicator,
+  useWindowDimensions,
   Alert,
   KeyboardAvoidingView,
   Platform,
@@ -20,11 +24,15 @@ import { getUserPets } from '@/services/pet.service';
 import { getHeroByUser } from '@/services/hero.service';
 import { Brand, offerings, palette as c, ui as s } from '@/components/CareBrand';
 // Don't initialize native identity SDKs for a build without a configured provider.
-const socialEnabled = Platform.OS === 'ios'
-  ? process.env.EXPO_PUBLIC_APPLE_LOGIN === 'true'
-  : !!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
-const SocialLogin: typeof import('@/components/SocialLogin').default | null =
-  socialEnabled ? require('@/components/SocialLogin').default : null;
+const appleEnabled = Platform.OS === 'ios' && process.env.EXPO_PUBLIC_APPLE_LOGIN === 'true';
+const googleEnabled =
+  !!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID &&
+  (Platform.OS === 'android' ||
+    (Platform.OS === 'ios' && !!process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID));
+const socialEnabled = appleEnabled || googleEnabled;
+const SocialLogin: typeof import('@/components/SocialLogin').default | null = socialEnabled
+  ? require('@/components/SocialLogin').default
+  : null;
 
 function signalTestLaunch() {
   if (process.env.EXPO_PUBLIC_CI_LAUNCH_PROBE === '1') {
@@ -34,6 +42,8 @@ function signalTestLaunch() {
 }
 
 export default function LoginScreen() {
+  const compact = useWindowDimensions().width < 370;
+  const [form, setForm] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -93,88 +103,164 @@ export default function LoginScreen() {
               <Text style={s.link}>Create account</Text>
             </Pressable>
           </View>
-          <View
-            style={{
-              backgroundColor: c.cream,
-              borderRadius: 28,
-              padding: 22,
-              gap: 12,
-              overflow: 'hidden',
-            }}
-          >
-            <View
-              style={{
-                position: 'absolute',
-                width: 180,
-                height: 180,
-                borderRadius: 90,
-                backgroundColor: '#ffe5bd',
-                right: -102,
-                top: -80,
-              }}
-            />
-            <View style={s.row}>
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.orange }} />
-              <Text style={s.label}>Built for better pet days</Text>
+          {!form && !choice && (
+            <View style={{ backgroundColor: c.cream, borderRadius: 30, overflow: 'hidden' }}>
+              <Image
+                source={require('@/assets/images/pixie.webp')}
+                contentPosition={{ top: '70%' }}
+                style={{ width: '100%', height: compact ? 145 : 205 }}
+              />
+              <View
+                style={{
+                  paddingHorizontal: compact ? 14 : 20,
+                  paddingVertical: compact ? 12 : 16,
+                  gap: 5,
+                }}
+              >
+                <Text
+                  style={[s.title, { fontSize: compact ? 25 : 32, lineHeight: compact ? 30 : 38 }]}
+                  adjustsFontSizeToFit
+                  numberOfLines={1}
+                >
+                  Better days, <Text style={s.italic}>together.</Text>
+                </Text>
+                <Text style={{ fontSize: 15, lineHeight: 21, color: c.muted }}>
+                  Find someone your pet will love.
+                </Text>
+              </View>
             </View>
-            <Text style={s.title}>
-              Better days,{'\n'}
-              <Text style={s.italic}>together.</Text>
-            </Text>
-            <Text style={s.body}>Browse local caregivers without an account or location access.</Text>
+          )}
+          {choice && (
+            <View style={s.card}>
+              <Text style={s.label}>Your selection</Text>
+              <Text style={s.subtitle}>
+                {offerings[choice.service]} with {choice.name}
+              </Text>
+              <Text style={s.body}>Estimated total · ${money(amounts(choice.rate).total)}</Text>
+            </View>
+          )}
+          {!form ? (
+            <View style={{ gap: 10 }}>
+              {SocialLogin && (
+                <SocialLogin finish={finish} disabled={loading} setBusy={setLoading} />
+              )}
+              {BOOKING_DEMO &&
+                (
+                  [
+                    ['Apple', 'logo-apple', appleEnabled || Platform.OS !== 'ios'],
+                    ['Google', 'logo-google', googleEnabled],
+                  ] as const
+                ).map(([name, icon, skip]) =>
+                  skip ? null : (
+                    <View
+                      key={name}
+                      accessible
+                      accessibilityState={{ disabled: true }}
+                      accessibilityLabel={'Sign in with ' + name + ', unavailable in this beta'}
+                      style={[
+                        s.row,
+                        s.pill,
+                        {
+                          backgroundColor: name === 'Apple' ? c.ink : 'white',
+                          borderWidth: 1,
+                          borderColor: name === 'Apple' ? c.ink : c.line,
+                        },
+                      ]}
+                    >
+                      <Ionicons name={icon} size={21} color={name === 'Apple' ? 'white' : c.ink} />
+                      <Text
+                        style={[
+                          s.cta,
+                          { color: name === 'Apple' ? 'white' : c.ink, flexShrink: 1 },
+                        ]}
+                      >
+                        Sign in with {name}
+                      </Text>
+                      <Text style={{ fontSize: 11, color: name === 'Apple' ? '#ddd' : c.muted }}>
+                        Soon
+                      </Text>
+                    </View>
+                  ),
+                )}
+              <Pressable
+                accessibilityRole="button"
+                style={[s.pill, s.row, { backgroundColor: c.orange }]}
+                onPress={() => setForm(true)}
+                disabled={loading}
+              >
+                <Ionicons name="mail-outline" size={21} color={c.ink} />
+                <Text style={[s.cta, { color: c.ink }]}>Sign in with email</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={{ gap: 12 }}>
+              <View style={s.between}>
+                <Text style={s.subtitle}>Welcome back</Text>
+                <Pressable style={s.center} disabled={loading} onPress={() => setForm(false)}>
+                  <Text style={s.link}>Back</Text>
+                </Pressable>
+              </View>
+              <TextInput
+                accessibilityLabel="Email address"
+                value={email}
+                onChangeText={setEmail}
+                keyboardType="email-address"
+                autoComplete="email"
+                autoCorrect={false}
+                autoCapitalize="none"
+                style={s.field}
+                placeholder="Email address"
+                placeholderTextColor={c.muted}
+              />
+              <View style={[s.field, s.row]}>
+                <TextInput
+                  style={{ flex: 1, fontSize: 16, color: c.ink, minHeight: 50 }}
+                  accessibilityLabel="Password"
+                  placeholder="Password"
+                  placeholderTextColor={c.muted}
+                  value={password}
+                  onChangeText={setPassword}
+                  autoCapitalize="none"
+                  autoComplete="current-password"
+                  secureTextEntry={!visible}
+                  onSubmitEditing={submit}
+                />
+                <Pressable
+                  accessibilityRole="button"
+                  style={s.center}
+                  onPress={() => show(!visible)}
+                >
+                  <Text style={s.link}>{visible ? 'Hide' : 'Show'}</Text>
+                </Pressable>
+              </View>
+              <Pressable
+                accessibilityRole="button"
+                style={s.pill}
+                disabled={loading}
+                onPress={submit}
+              >
+                {loading ? <ActivityIndicator color="white" /> : <Text style={s.cta}>Sign in</Text>}
+              </Pressable>
+
+              <Pressable style={s.center} onPress={() => router.push('/(auth)/updatePassword')}>
+                <Text style={s.link}>Forgot password?</Text>
+              </Pressable>
+            </View>
+          )}
+          <View style={{ alignItems: 'center', gap: 3 }}>
             <Pressable
               onLayout={signalTestLaunch}
               accessibilityRole="button"
               disabled={loading}
-              style={[s.pill, { alignSelf: 'flex-start', backgroundColor: c.orange }]}
+              style={[s.center, s.row]}
               onPress={() => router.push('/(auth)/explore')}
             >
-              <Text style={[s.cta, { color: c.ink }]}>Explore as a guest</Text>
+              <Text style={[s.link, { fontSize: 16 }]}>Explore as a guest</Text>
+              <Ionicons name="arrow-forward" size={17} color={c.accent} />
             </Pressable>
-          </View>
-          <View style={{ gap: 12 }}>
-            <Text style={s.subtitle}>Sign in</Text>
-            {choice ? (
-              <Text style={s.body}>
-                {offerings[choice.service]} with {choice.name} · ${money(amounts(choice.rate).total)}
-              </Text>
-            ) : null}
-            <TextInput
-              accessibilityLabel="Email address"
-              value={email}
-              onChangeText={setEmail}
-              keyboardType="email-address"
-              autoComplete="email"
-              autoCorrect={false}
-              autoCapitalize="none"
-              style={s.field}
-              placeholder="Email address"
-              placeholderTextColor={c.muted}
-            />
-            <View style={[s.field, s.row]}>
-              <TextInput
-                style={{ flex: 1, fontSize: 16, color: c.ink, minHeight: 50 }}
-                accessibilityLabel="Password"
-                placeholder="Password"
-                placeholderTextColor={c.muted}
-                value={password}
-                onChangeText={setPassword}
-                autoCapitalize="none"
-                autoComplete="current-password"
-                secureTextEntry={!visible}
-                onSubmitEditing={submit}
-              />
-              <Pressable accessibilityRole="button" style={s.center} onPress={() => show(!visible)}>
-                <Text style={s.link}>{visible ? 'Hide' : 'Show'}</Text>
-              </Pressable>
-            </View>
-            <Pressable accessibilityRole="button" style={s.pill} disabled={loading} onPress={submit}>
-              {loading ? <ActivityIndicator color="white" /> : <Text style={s.cta}>Sign in</Text>}
-            </Pressable>
-            {SocialLogin && <SocialLogin finish={finish} disabled={loading} setBusy={setLoading} />}
-            <Pressable style={s.center} onPress={() => router.push('/(auth)/updatePassword')}>
-              <Text style={s.link}>Forgot password?</Text>
-            </Pressable>
+            <Text style={{ fontSize: 13, color: c.muted }}>
+              No account or location access needed
+            </Text>
           </View>
         </ScrollView>
       </KeyboardAvoidingView>
