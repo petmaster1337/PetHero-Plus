@@ -57,6 +57,12 @@ export const getPayouts = async (token: string, accountId: string) => {
 };
 
 export const chargeService = async (contract_id: string, token: string) => {
+    // A saved payment method can be charged off-session without any card UI.
+    // Only a separate sandbox may finalize a booking in this beta.
+    if (!STRIPE_KEY?.startsWith('pk_test_') ||
+        !API_ROOT_URL || /petheroplus[.]com/i.test(API_ROOT_URL) || !contract_id || !token) {
+      return { status: 'disabled' };
+    }
     try {
       const response = await fetch(`${ BASE_URL }/charge`, {
           method: 'POST',

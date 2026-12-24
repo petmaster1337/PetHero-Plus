@@ -139,6 +139,7 @@ const mocks = {
   '@/services/user.service': { getUserByUid: async () => ({ _id: 'receiver' }) },
   '@/services/hero.service': { getHeroById: async () => ({ uid: 'provider' }) },
   '@stripe/stripe-react-native': {
+    initStripe: async () => {},
     StripeProvider: 'Stripe',
     CardField: 'CardField',
     PlatformPay: { PaymentType: { Immediate: 'Immediate' } },
@@ -276,6 +277,18 @@ async function main() {
   const config = mocks['@/config'];
   const previous = config.STRIPE_KEY;
   config.STRIPE_KEY = 'non-sandbox';
+  const originalURL = config.API_ROOT_URL;
+  const noCharge = async () => {
+    const billing = load('services/stripe.service.ts');
+    assert.equal((await billing.chargeService('existing-booking', 'test')).status, 'disabled');
+  };
+  await noCharge();
+  config.STRIPE_KEY = previous;
+  config.API_ROOT_URL = 'https://petheroplus.com/';
+  await noCharge();
+  config.API_ROOT_URL = originalURL;
+  config.STRIPE_KEY = 'non-sandbox';
+  pass('beta blocks off-session charges for saved cards and the production API');
   const screening = load('app/hero/PayBCScreen.tsx').default;
   const blocked = screening({setAccepted: () => {}, setHero: () => {}, setPaid: () => {}});
   assert(!nodes(blocked).some(x => x.type === 'CardField'));

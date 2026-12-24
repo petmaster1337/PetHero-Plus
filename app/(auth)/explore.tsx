@@ -220,11 +220,27 @@ export default function Explore() {
         ) : error ? (
           <View style={s.card}>
             <Text style={s.body}>
-              We couldn’t load caregivers. Check your connection and try again.
+              We couldn’t load nearby Heroes. You can still explore services below.
             </Text>
             <Pressable style={s.pill} onPress={() => setQuery({ ...query })}>
               <Text style={s.cta}>Retry</Text>
             </Pressable>
+            {priceTypes[query.pet].map((k) => {
+              const key = k as DataPropsIndex;
+              const descriptions = {
+                walk: 'A walk for your dog around the neighborhood.',
+                visit: 'A caregiver stops by your home for a check-in.',
+                daycare: 'Daytime care at your Hero’s home.',
+                hotel: 'Overnight care at your Hero’s home.',
+              };
+              if (query.service && query.service !== key) return null;
+              return (
+                <View key={key} style={{ gap: 4, paddingTop: 10 }}>
+                  <Text style={s.link}>{offerings[key]}</Text>
+                  <Text style={s.body}>{descriptions[key]}</Text>
+                </View>
+              );
+            })}
           </View>
         ) : !list.length ? (
           <Text style={s.body}>

@@ -342,6 +342,10 @@ const ServiceDetail = () => {
   async function openBill() {
     try {
       const charge=await chargeService(contract?._id,token);
+      if (charge?.status === 'disabled') {
+        Alert.alert('Beta mode', 'No payment was requested.');
+        return;
+      }
       if(charge?.status!=='succeeded')throw new Error();
     }catch{alert('Payment could not be confirmed. Check booking status before retrying.')}
   }
