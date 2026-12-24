@@ -105,15 +105,26 @@ export default function LoginScreen() {
             </Pressable>
           </View>
           {!form && !choice && (
-            <View style={{ backgroundColor: c.cream, borderRadius: 30, overflow: 'hidden' }}>
+            <View
+              style={{
+                backgroundColor: c.cream,
+                borderTopLeftRadius: 32,
+                borderTopRightRadius: 32,
+                overflow: 'hidden',
+                paddingTop: 6,
+              }}
+            >
               <Image
-                source={require('@/assets/images/pixie.webp')}
-                contentPosition={{ top: '70%' }}
-                style={{ width: '100%', height: compact ? 145 : 205 }}
+                source={require('@/assets/images/care-pair.svg')}
+                contentFit="contain"
+                contentPosition="bottom"
+                style={{ width: '100%', height: compact ? 124 : 170 }}
               />
               <View
                 style={{
-                  paddingHorizontal: compact ? 14 : 20,
+                  backgroundColor: c.paper,
+                  alignItems: 'center',
+                  paddingHorizontal: 0,
                   paddingVertical: compact ? 12 : 16,
                   gap: 5,
                 }}

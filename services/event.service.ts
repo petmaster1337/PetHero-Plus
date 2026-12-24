@@ -140,9 +140,7 @@ const uploadPetFile = async (id: string, token: string, imageUrl: string) => {
       const address = response.data;
       return address.url;
   } catch (error) {
-    console.log(`${API_ROOT_URL}upload/image/pet`);
-    console.log('Upload failed:', error);
-    return '';
+    throw new Error('Pet photo upload failed');
   }
 };
 

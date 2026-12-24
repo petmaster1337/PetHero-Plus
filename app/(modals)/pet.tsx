@@ -1,390 +1,255 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, Image, TouchableOpacity, ActivityIndicator, Alert } from 'react-native';
-import Animated, { interpolate, useAnimatedRef, useAnimatedStyle, useScrollViewOffset, } from 'react-native-reanimated';
+import { View, Text, Pressable, Alert } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useRouter, useLocalSearchParams } from 'expo-router';
-import { FontAwesome6, Ionicons } from '@expo/vector-icons';
-import { altitudo, Constants, dstyles, latitudo, Colors } from '@/constants/Constants';
-import { getUserById, getUserByUid } from '@/services/user.service';
-import { TextInput } from 'react-native-gesture-handler';
-import { getUserPets, updatePet, getPetByUid, deletePet } from '@/services/pet.service';
-import { useAuth } from "@/providers/AuthProvider";
-import { PetProps } from '@/constants/interfaces';
+import { useAuth } from '@/providers/AuthProvider';
+import { getUserByUid } from '@/services/user.service';
+import { updatePet, getPetByUid, deletePet } from '@/services/pet.service';
 import { uploadImage } from '@/services/event.service';
-import { getReviews } from '@/services/review.service';
+import type { PetProps, UserProps } from '@/constants/interfaces';
+import { palette as c, ui as s } from '@/components/CareBrand';
+import { About, ProfileSheet, readProfile } from '@/components/ProfileSheet';
+import { Avatar } from '@/components/HomePets';
 import ReviewList from '@/components/reviewList';
 
-const PetDetails = () => {
-    const { petProfile  } = useLocalSearchParams();
-    
-    const scrollRef = useAnimatedRef<Animated.ScrollView>();
-    const scrollOffset = useScrollViewOffset(scrollRef);
-    const [ petOwnerInfo, setPetOwnerInfo] = useState<any>({});
-    const [ petImage, setPetImage ] = useState<string>('');
-    const [ pet, setPet ] = useState<PetProps|undefined>(undefined);
-    const [ loading, setLoading ] = useState<boolean>(true);
-    const [ updateDescription, setUpdateDescription ] = useState<boolean>(false);
-    const [ description, setDescription ] = useState<string>('');
-    const [ percentage, setPercentage ] = useState<number>(0);
-    const [ reviewMessages, setReviewMessages ] = useState<any[]>([]);
-    const [ iAmOwner, setIAmOwner ] = useState<boolean>(false);
-    const { user, token, methods } = useAuth();     
-    const router = useRouter();
-
-    const imageAnimatedStyle = useAnimatedStyle(() => {
-        return {
-            transform: [
-                {
-                    translateY: interpolate(
-                        scrollOffset.value,
-                        [-Constants.sizes.IMG_modals, 0, Constants.sizes.IMG_modals, Constants.sizes.IMG_modals],
-                        [-Constants.sizes.IMG_modals / 2, 0, Constants.sizes.IMG_modals * 0.75]
-                    ),
-                },
-                {
-                    scale: interpolate(scrollOffset.value, [-Constants.sizes.IMG_modals, 0, Constants.sizes.IMG_modals], [2, 1, 1]),
-                },
-            ],
-        };
-    });
-
-    useEffect(() => {
-        let pp = JSON.parse(`${petProfile}`);
-        if (!pp.hasOwnProperty('_id')) {
-            ( async (pp) => {
-                pp = await getPetByUid(pp.uid);
-                setPet(pp);
-            }
-
-            )(pp);
-        }
-        setPet(pp);
-        setIAmOwner(pp?.owner === user?.uid)
-    }, [petProfile]);
-    
-      useEffect(() => {
-        if (pet) {
-            setPetImage(pet?.image);
-
-            setDescription(pet?.description);
-            if (pet?.owner === user.uid) {
-                setUpdateDescription(true);
-            }
-            if (!petImage) {
-                (async()=> {
-                    await petReviews();
-                    await fetchPetAndOwner();
-                })()
-            }
-        }
-      }, [ pet, petImage]);
-    
-            
-    async function fetchPetAndOwner() {
-        if (pet) {
-            const owner = await getUserByUid(pet.owner);
-            setPetOwnerInfo(owner);  
-            setLoading(false);    
-        }
-    }
-
-    const changePicture = async () => {
-        if (pet && iAmOwner) {
-            const img: string = await uploadImage("pet", pet.uid, token);
-            const newPet = {...pet};
-            newPet.image = img;
-            setPetImage(img);
-            const test = await updatePet(`${pet?._id}`, newPet, token);
-            setPet(test);
-            const newPets = await getUserPets(user);  
-            methods.setPets(newPets);
-
-        }
-    }
-
-    const changePetDescription = async (value: string) => {
-        if (pet && iAmOwner) {
-            setDescription(value);
-            pet.description = value;
-            await updatePet(`${pet?._id}`, pet, token);  
-            const newPets = await getUserPets(user);  
-            methods.setPets(newPets);
-        }
-    }
-
-    const petReviews = async () => {
-        const reviews = await getReviews(String(pet?.uid));
-
-        let total = 0;
-        let number = 0;
-        let messages = [];
-
-        for (const review of reviews) {
-            number+=10;
-            total += review.grade;
-            if (review.sender) {
-                messages.push({
-                    sender: await getUserById(review.sender),
-                    grade: review.grade,
-                    text: review.description
-                });    
-            }
-        }
-        setPercentage((total/number));
-        setReviewMessages(messages);
-    }
-    const removePet = async () => {
-        if (pet?._id) {
-            Alert.alert(
-            "Are you sure?",
-            `Do you really want to delete ${pet.name}?`,
-            [
-                {
-                text: "Cancel",
-                style: "cancel",
-                },
-                {
-                text: "OK",
-                onPress: async () => {
-                    try {
-                        if (pet?._id) {
-                            await deletePet(pet?._id, token);
-                            Alert.alert("Deleted", `${pet.name} was removed.`);
-                            router.replace("/(tabs)");
-                        }
-                    } catch (err) {
-                    Alert.alert("Error", "Could not delete pet.");
-                    }
-                },
-                },
-            ]
-            );
-        }
-    }
-    
-    const petReviewComponent =() => {
-        return (
-            <View>
-                <View style={{ width: (100 * percentage), overflow: 'hidden', height: 30}}>
-                    <Image
-                        source={require('@/assets/images/star-bar.png')}
-                        style={{position: 'absolute', top: 0, left: 0, width: 100, height: 20}}
-                    />
-                </View>
-            </View>
-        )
-    }
-///////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// TEST AFTER SOME: 
-    const reviewMessageComponent = () => {
-        return (
-            <View>
-                {reviewMessages.map((item, index) => (
-                <View key={`${item.sender}${index}`}  style={{flexDirection: 'row'}}>
-                    <View style={{flexDirection: 'column'}}>
-                        <Image source={{uri: `${ item.sender.image }`}} style={[styles.senderImg, {margin: 5, marginRight: latitudo(5)}]} />
-                        <Text>{ item.sender.name }</Text>
-                    </View>
-                    <View style={{flexDirection: 'column'}}>
-                    
-                        <View style={{ width: (10 * item.grade), overflow: 'hidden', height: 30}}>
-                            <Image
-                                source={require('@/assets/images/star-bar.png')}
-                                style={{position: 'absolute', top: 0, left: 0, width: 100, height: 20}}
-                            />
-                        </View>
-                        <Text>
-                            {item.text}
-                        </Text>
-                    </View>
-                </View>
-
-                ))}
-            </View>
-        )
-    }
-
-    const sendToUser = () => {
-        router.push(`/user/profile?userProfile=${encodeURIComponent(JSON.stringify(petOwnerInfo))}`);
-    }
-
+export default function PetDetails() {
+  const { petProfile } = useLocalSearchParams();
+  const route = readProfile<PetProps>(petProfile);
+  const { user, token, methods, pets } = useAuth();
+  const router = useRouter();
+  const [owner, setOwner] = useState<UserProps | null>(null);
+  const [resolved, setResolved] = useState<PetProps | null>(null);
+  const [busy, working] = useState(false);
+  const local = pets.find((p) => p.uid === route?.uid);
+  const pet = local || (resolved && resolved.uid === route?.uid ? resolved : route);
+  const mine = !!user?.uid && !!local && local.owner === user.uid;
+  const parent = mine ? user : owner?.uid === pet?.owner ? owner : null;
+  useEffect(() => {
+    let active = true;
+    if (route && !local && !route._id)
+      getPetByUid(route.uid)
+        .then((result) => {
+          if (active) setResolved(result);
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [route?.uid, local?.uid]);
+  useEffect(() => {
+    let active = true;
+    if (pet?.owner && !mine)
+      getUserByUid(pet.owner)
+        .then((data) => {
+          if (active) setOwner(data);
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pet?.owner, mine]);
+  if (!pet)
     return (
-        <View style={styles.container}>
-
-            <View style={styles.container}>
-                <Animated.ScrollView
-                    contentContainerStyle={{ paddingBottom: 100 }}
-                    ref={scrollRef}
-                    scrollEventThrottle={16}
-                >
-                    <Animated.View style={[dstyles.imgProfiles, imageAnimatedStyle, {height: latitudo(80)}]}>
-                    <TouchableOpacity
-                        onPress={changePicture}
-                            >
-                        {loading ? (
-                            <ActivityIndicator size={altitudo(10)} color={Colors.primary} style={{ flex: 1 }} />
-                        ) : (
-                            !petImage ? (
-                                <View>
-                                    <View 
-                                        style={{width: 100, height: 100, margin: 'auto', marginTop: 100, borderWidth: 5, borderColor: "white", borderRadius: 30, padding: 12}}
-                                    >
-                                        <FontAwesome6
-                                            name={pet?.type === 'cat' ? 'cat' : 'dog'}
-                                            size={altitudo(6)}
-                                            color={'white'}
-                                        />
-                                    </View>
-                                </View>
-                            ) : (
-                                <Image
-                                    source={{ uri: `${petImage}?ts=${Date.now()}` }}
-                                    style={{margin: "auto", marginTop: 80, borderRadius: latitudo(50), width: latitudo(50), height: latitudo(50), zIndex: 2, borderWidth: 12, borderColor: Colors.border1}}
-                                />
-                            ))}
-                            </TouchableOpacity>
-
-                    </Animated.View>
-
-                    <View style={styles.infoContainer}>
-                        <Text style={styles.name}>{pet?.name}</Text>
-                        <Text style={styles.location}>{pet?.sex === 'F' ? 'Female' : 'Male'} {pet?.type}</Text>
-                        <View style={{ flexDirection: 'row', gap: 4, alignItems: 'center' }}>
-                            <View>
-                                {petReviewComponent()}
-                            </View>
-                        </View>
-
-                        <View style={dstyles.divider} />
-
-                        <View style={styles.hostView}>
-                            {loading ? (
-                                <ActivityIndicator />
-                            ) : (
-                        <View style={{ flexDirection: 'row', gap: latitudo(2.5), width: '100%' }}>
-                            <TouchableOpacity
-                            onPress={sendToUser}
-                            >
-                                <Image source={{ uri: `${petOwnerInfo?.image}?ts=${Date.now()}` }} style={styles.host} />
-                            </TouchableOpacity>
-                            <View>
-                                <Text style={{ fontFamily: 'mon', fontSize: altitudo(2) }}>Owned by fdg</Text>
-                                <Text style={{ fontFamily: 'mon-sb', fontSize: altitudo(2) }}>{petOwnerInfo?.name}</Text>
-                            </View>
-                            {iAmOwner && (
-                                <View style={{ position: 'absolute', top: 15, right: 0 }}>
-                                    <Ionicons size={altitudo(3.5)} name="trash" style={{ marginLeft: 20 }} color={Colors.redish} onPress={removePet} />
-                                </View>
-
-                            )}
-                                </View>
-                            )}
-                        </View>
-
-                        <View style={dstyles.divider} />
-
-                        <Text style={styles.description}>About</Text>
-                        {updateDescription ?
-                            <TextInput 
-                                style={styles.textName}
-                                value={description}
-                                onChangeText={(newValue) => { changePetDescription(newValue) }}
-                                placeholder="New Pet Description"
-                                placeholderTextColor={Colors.g3}
-                                autoCorrect={false}
-                                multiline
-                            ></TextInput>
-                            :                            
-                            <Text style={styles.textName}>{pet?.description}</Text>
-                        }
-                    <View style={dstyles.divider} />
-
-                        <Text 
-                        style={[{ fontFamily: 'mon-b', fontSize: altitudo(1.75), marginTop: 10, marginBottom: 5 }]}>Reviews</Text>
-                        <ReviewList target={String(petProfile)} />
-
-                    </View>
-
-                </Animated.ScrollView>
-            </View>
-        </View >
+      <ProfileSheet title="Pet profile">
+        <Text style={s.body}>This pet profile is unavailable.</Text>
+      </ProfileSheet>
     );
-
-};
-
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        backgroundColor: Colors.primary
-    },
-    infoContainer: {
-        padding: 24,
-        backgroundColor: 'white',
-    },
-    name: {
-        fontSize: 26,
-        fontWeight: 'bold',
-        fontFamily: 'mon-sb',
-    },
-    location: {
-        fontSize: 18,
-        marginTop: 10,
-        fontFamily: 'mon-sb',
-    },
-    rooms: {
-        fontSize: 16,
-        color: Colors.g1,
-        marginVertical: 4,
-        fontFamily: 'mon',
-    },
-    ratings: {
-        fontSize: 16,
-        fontFamily: 'mon-sb',
-    },
-    host: {
-        width: 60,
-        height: 60,
-        borderRadius: 30,
-        borderWidth: 5,
-        borderColor: Colors.primary,
-        backgroundColor: Colors.g1,
-    },
-    hostView: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        height: altitudo(8),
-        gap: 12,
-    },
-    description: {
-        fontSize: 16,
-        marginTop: 10,
-        fontFamily: 'mon',
-    },
-    descriptionText: {
-        fontSize: 18,
-        marginTop: 10
-    },
-    textName: {
-        textAlign: 'center',
-        color: 'black',
-        fontSize: altitudo(3),
-        fontFamily: 'mon',
-        flex: 1,
-        textAlignVertical: "top",
-        verticalAlign: "top",
-        marginTop: 10,
-        height: altitudo(20)
-    },
-
-    senderImg: {
-        aspectRatio: 1,
-        width: altitudo(10),
-        borderRadius: altitudo(5),
-        borderWidth: latitudo(1.5),
-        borderColor: Colors.primary,
-        elevation: 10,
-        marginLeft: latitudo(8.5),
-        zIndex: 2
-    },
-});
-
-export default PetDetails;
+  async function ownedPet() {
+    if (!mine || !local) throw Error();
+    const source: PetProps = local._id ? local : await getPetByUid(local.uid);
+    if (!source?._id || source.owner !== user.uid || source.uid !== local.uid) throw Error();
+    return { ...source, _id: source._id };
+  }
+  async function change(data: Partial<PetProps>) {
+    if (busy) throw Error();
+    working(true);
+    try {
+      const source = await ownedPet();
+      const saved = await updatePet(source._id, data, token);
+      methods.setPets(
+        pets.map((p) =>
+          p.uid === source.uid
+            ? { ...source, ...data, ...(saved?.uid === source.uid ? saved : {}) }
+            : p,
+        ),
+      );
+    } finally {
+      working(false);
+    }
+  }
+  async function photo() {
+    if (!mine || !local || busy) return;
+    working(true);
+    try {
+      const url = await uploadImage('pet', local.uid, token);
+      if (!url) return;
+      const source = await ownedPet();
+      const image = url + (url.includes('?') ? '&' : '?') + 'ts=' + Date.now();
+      const updated = { ...source, image };
+      await updatePet(source._id, {image}, token);
+      methods.setPets(pets.map((p) => (p.uid === source.uid ? updated : p)));
+    } catch {
+      Alert.alert('Couldn’t update photo', 'Please try again.');
+    } finally {
+      working(false);
+    }
+  }
+  function remove() {
+    if (!mine || !local || busy) return;
+    Alert.alert(
+      'Remove pet?',
+      'This will delete ' + local.name + '’s profile. This action cannot be undone.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Remove',
+          style: 'destructive',
+          onPress: async () => {
+            working(true);
+            try {
+              const source = await ownedPet();
+              await deletePet(source._id, token);
+              methods.setPets(pets.filter((p) => p.uid !== source.uid));
+              router.replace('/(tabs)');
+            } catch {
+              Alert.alert('Couldn’t remove pet', 'Please try again.');
+            } finally {
+              working(false);
+            }
+          },
+        },
+      ],
+    );
+  }
+  const hasPhoto = /^https:\/\//i.test(pet.image || '');
+  const sex = (
+    { m: 'Male', f: 'Female', male: 'Male', female: 'Female' } as Record<string, string>
+  )[pet.sex?.toLowerCase()];
+  const facts = [
+    ['Type', pet.type],
+    ['Sex', sex],
+    ['Size', pet.size],
+  ].filter(([, value]) => !!value);
+  return (
+    <ProfileSheet title="Pet profile">
+      <View style={{ alignItems: 'center', gap: 10 }}>
+        <Pressable
+          disabled={!mine || busy}
+          accessible={mine}
+          accessibilityRole="button"
+          accessibilityLabel={hasPhoto ? 'Change pet photo' : 'Add pet photo'}
+          onPress={photo}
+          style={{ alignItems: 'center', gap: 8 }}
+        >
+          <View style={{ padding: 5, borderWidth: 1, borderColor: '#eccda9', borderRadius: 70 }}>
+            <Avatar pet uri={pet.image} size={110} />
+            {mine && (
+              <View
+                style={[
+                  s.center,
+                  {
+                    position: 'absolute',
+                    bottom: 0,
+                    right: 0,
+                    width: 38,
+                    minHeight: 38,
+                    borderRadius: 19,
+                    backgroundColor: c.ink,
+                    borderColor: c.paper,
+                    borderWidth: 3,
+                  },
+                ]}
+              >
+                <Ionicons name="camera-outline" size={18} color="white" />
+              </View>
+            )}
+          </View>
+          {mine && !hasPhoto && <Text style={s.link}>Add photo</Text>}
+        </Pressable>
+        <Text style={[s.title, { fontSize: 34, lineHeight: 40, textAlign: 'center' }]}>
+          {pet.name}
+        </Text>
+      </View>
+      {!!facts.length && (
+        <View
+          style={[
+            s.row,
+            { backgroundColor: c.cream, paddingVertical: 17, borderRadius: 20, gap: 0 },
+          ]}
+        >
+          {facts.map(([field, value], i) => (
+            <View
+              key={field}
+              style={{
+                flex: 1,
+                alignItems: 'center',
+                gap: 5,
+                borderLeftWidth: i ? 1 : 0,
+                borderColor: '#ecd6b9',
+              }}
+            >
+              <Text style={[s.label, { letterSpacing: 1, fontSize: 10 }]}>{field}</Text>
+              <Text
+                style={{
+                  fontSize: 16,
+                  color: c.ink,
+                  fontWeight: '600',
+                  textTransform: 'capitalize',
+                }}
+              >
+                {value}
+              </Text>
+            </View>
+          ))}
+        </View>
+      )}
+      <About
+        title={'About ' + pet.name}
+        value={pet.description}
+        placeholder="Share favorite activities, daily routines or care tips for your Hero."
+        save={mine ? (description) => change({ description }) : undefined}
+      />
+      {parent && (
+        <Pressable
+          style={[s.card, s.row, { padding: 14, borderRadius: 19 }]}
+          accessibilityRole="button"
+          onPress={() =>
+            router.push({
+              pathname: '/user/profile',
+              params: {
+                userProfile: JSON.stringify({
+                  uid: parent.uid,
+                  name: parent.name,
+                  image: parent.image,
+                  city: parent.city,
+                  description: parent.description,
+                  lat: parent.lat,
+                  long: parent.long,
+                }),
+              },
+            })
+          }
+        >
+          <Avatar name={parent.name} uri={parent.image} size={48} />
+          <View style={{ flex: 1, gap: 4 }}>
+            <Text style={[s.label, { fontSize: 10, letterSpacing: 1.2 }]}>Pet parent</Text>
+            <Text style={{ fontSize: 16, fontWeight: '600', color: c.ink }}>{parent.name}</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={18} color={c.muted} />
+        </Pressable>
+      )}
+      <ReviewList uid={pet.uid} />
+      {mine && (
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          style={[s.center, s.row, { marginTop: 8, gap: 6 }]}
+          onPress={remove}
+        >
+          <Ionicons name="trash-outline" size={16} color="#a03329" />
+          <Text style={{ color: '#a03329', fontSize: 14 }}>Remove pet</Text>
+        </Pressable>
+      )}
+    </ProfileSheet>
+  );
+}

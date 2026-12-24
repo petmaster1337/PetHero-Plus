@@ -19,7 +19,7 @@ const LayoutUser = () => {
       }}>
         <Stack.Screen name='profile' 
           options={{
-            header: () => <SetHeader title="User Profile" style={{marginTop: 0}} />,
+            headerShown: false,
           }}
         />
         <Stack.Screen name='accepts' 

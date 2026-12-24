@@ -1,401 +1,191 @@
 import React, { useEffect, useState } from 'react';
-import { View, Text, StyleSheet, TouchableOpacity, TextInput } from 'react-native'
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, {  interpolate, useAnimatedRef, useAnimatedStyle, useScrollViewOffset } from 'react-native-reanimated';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Image } from 'expo-image';
-import { useAuth } from '@/providers/AuthProvider'
-import { altitudo, dstyles, dtexts, latitudo, Colors, Constants } from '@/constants/Constants';
-import {  updateUser } from '@/services/user.service';
-import { ServiceProps } from '@/constants/interfaces';
+import { View, Text, Pressable } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { useAuth } from '@/providers/AuthProvider';
+import { updateUser } from '@/services/user.service';
 import { getHeroByUser } from '@/services/hero.service';
-import Icon from '@/components/CustomIcon';
-import FloatingHire from '@/components/HiringHero';
-import { ScrollView } from 'react-native-gesture-handler';
-import ReviewList from '@/components/reviewList';
+import type { ServiceProps, UserProps } from '@/constants/interfaces';
 import { getDistance } from '@/constants/Services';
+import { palette as c, ui as s, offerings } from '@/components/CareBrand';
+import { About, ProfileSheet, readProfile } from '@/components/ProfileSheet';
+import HomePets, { Avatar } from '@/components/HomePets';
+import ReviewList from '@/components/reviewList';
+import FloatingHire from '@/components/HiringHero';
 
-const ModalProfile = () => {
-  const { userProfile  } = useLocalSearchParams()
-  
+export default function Profile() {
+  const { userProfile } = useLocalSearchParams();
+  const { user, services, methods, hero } = useAuth();
   const router = useRouter();
-  const { pets, user, attention, services,} = useAuth();    
-  const scrollRef = useAnimatedRef<Animated.ScrollView>();
-  const scrollOffset = useScrollViewOffset(scrollRef);
-  const [ show, setShow] = useState<boolean>(false);
-  const [ profile, setProfile] = useState<any>(null);
-  const [ description, setDescription] = useState<string>('');
-  const [ isSuper, setIsSuper] = useState<boolean>(false);
-  const [ heroUser, setHeroUser] = useState<any>({});
-  const [ itsMe, setItsMe ] = useState<boolean>(false);
-    const imageAnimatedStyle = useAnimatedStyle(() => {
-        return {
-            transform: [
-                {
-                    translateY: interpolate(
-                        scrollOffset.value,
-                        [-Constants.sizes.IMG_modals, 0, Constants.sizes.IMG_modals, Constants.sizes.IMG_modals],
-                        [-Constants.sizes.IMG_modals / 2, 0, Constants.sizes.IMG_modals * 0.75]
-                    ),
-                },
-                {
-                    scale: interpolate(scrollOffset.value, [-Constants.sizes.IMG_modals, 0, Constants.sizes.IMG_modals], [2, 1, 1]),
-                },
-            ],
-        };
-    });
+  const route = readProfile<UserProps>(userProfile);
+  const own = !!route && route.uid === user?.uid;
+  const profile = own ? user : route;
+  const [provider, setProvider] = useState<any>(null);
+  const [show, open] = useState(false);
+  const [all, expand] = useState(false);
   useEffect(() => {
-    if (!userProfile) {
-      return router.push('/(auth)/loginScreen');
-    }
-    if (profile) {
-      setDescription(profile?.description);
-    } else {
-      fetchProfile();
-    }
-  }, []);
-
-  async function fetchProfile() {
-      if (userProfile) {
-        const prof = JSON.parse(`${userProfile}`);
-        setProfile(prof);  
-        if (user?.uid === prof?.uid) {
-          setItsMe(true);
-
-        }
-          setDescription(prof.description);
-        let hero = await getHeroByUser(prof);
-        if (hero) {
-          setIsSuper(hero.super || false);
-          setHeroUser({...hero, user: prof});
-        }
-
-      } else {
-        setProfile(user);  
-      }
-  }
-
-    const distance = () => {
-        return getDistance(profile, user)
-    }
-
-  const petCounter = (type: string) => {
-    let counter = 0;
-    for (const pet of pets) {
-      if (pet.type === type) {
-        counter++;
-      }
-    }
-    return counter;
-  }
-  const openService = async (service: ServiceProps) => {
-    router.push({
-      pathname: "/user/service",
-      params: {
-        service: JSON.stringify(service.contract),
-        hero: JSON.stringify(service.contractee),
-        contractor: JSON.stringify(service.contractor),
-      },
-    });
-  }
-
-  const changeUserDescription = async(newValue: string) => {
-    setDescription(newValue);
-    profile.description = newValue;
-    await updateUser(profile._id, profile);
-  }
-
-  const displayServices = () => {
-
-    return ( 
-      <View  style={{ height: 150, width: '100%', borderWidth: 1, borderColor: Colors.g5, borderRadius: 8}}>
-        <ScrollView nestedScrollEnabled={true}>
-          {services?.contractor?.length > 0  && (
-          <View>
-            <Text style={[{ marginLeft: 10, fontFamily: 'mon-b', fontSize: altitudo(1.5) }]}>contractor</Text>
-              {services.contractor.map((service: any) => (
-                <TouchableOpacity key={service?._id}
-                  onPress={ () => openService(service) }
-                >
-                  <View key={service?.uid} style={{ flexDirection: 'row', marginLeft: 20}}>
-                    <Text style={[{ fontFamily: 'mon', fontSize: altitudo(1.5) }]}>{ service?.contract?.service } - </Text>
-                    <Text style={[{ fontFamily: 'mon', fontSize: altitudo(1.5) }]}>{ new Date(service?.contract?.date?.start).toLocaleString() }</Text>
-                  </View>
-                </TouchableOpacity>
-
-              ))}
-          </View>
-          )}   
-          {services?.contractee.length > 0 && (
-          <View>
-            <Text style={[{ marginLeft: 10, fontFamily: 'mon-b', fontSize: altitudo(1.5) }]}>contractee</Text>
-          {services?.contractee?.map((service: any) =>
-              <TouchableOpacity key={service?._id}
-                onPress={ () => openService(service) }
-              >
-              <View key={service?.uid} style={{ flexDirection: 'row', marginLeft: 20}}>
-                <Text style={[{ fontFamily: 'mon', fontSize: altitudo(1.5) }]}>{ service?.contract?.service } - </Text>
-                <Text style={[{ fontFamily: 'mon', fontSize: altitudo(1.5) }]}>{ new Date(service?.contract?.date?.start).toLocaleString() }</Text>
-              </View>
-              </TouchableOpacity>
-              )}
-            </View>
-          )}       
-        </ScrollView>
-      </View>
-    )
-  }
-
-  const hireAgain = async (params:any) => {
-      setShow(true);
-  }
-
-  const closeHireAgain = () => {
-    setShow(false)
-  }
-
-  const retrieveServicesAndCounter = () => {
-    if (services) {
-
-      return (
-        <SafeAreaView>
-              
-        {itsMe && (
-          <View key="services"><Text style={[{ fontFamily: 'mon-b', fontSize: altitudo(1.75) }]}>Services</Text>
-            { displayServices() }
-          </View> 
-        )}
-        <View key="reviews"
-        style={{marginBottom: 50}}
-        >
-          <Text 
-          style={[{ fontFamily: 'mon-b', fontSize: altitudo(1.75), marginTop: 10, marginBottom: 5 }]}>Reviews</Text>
-          <ReviewList target={String(userProfile)}></ReviewList>
-        </View>
-
-      </SafeAreaView>
-      )
-  
-    }
-  }
-
-
+    let active = true;
+    setProvider(null);
+    open(false);
+    if (profile && !own)
+      getHeroByUser(profile)
+        .then((h) => {
+          if (active && h) setProvider({ ...h, user: profile });
+        })
+        .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [profile?.uid, own]);
+  if (!profile)
+    return (
+      <ProfileSheet title="Profile">
+        <Text style={s.body}>This profile is unavailable.</Text>
+      </ProfileSheet>
+    );
+  const distance =
+    !own && [profile.lat, profile.long, user?.lat, user?.long].every(Number.isFinite)
+      ? getDistance(profile, user)
+      : null;
+  const bookings = own
+    ? [
+        ...(services?.contractor || []).map((entry: ServiceProps) => ({
+          entry,
+          role: 'As pet parent',
+        })),
+        ...(services?.contractee || []).map((entry: ServiceProps) => ({ entry, role: 'As Hero' })),
+      ].filter(({ entry }) => entry?.contract)
+    : [];
+  const activeHero = own ? hero : provider;
   return (
-    <View style={{flex: 1, backgroundColor: Colors.primary}}>
-
-      <View style={[styles.container, { width: "100%"}]}>
-        <Animated.ScrollView
-          ref={scrollRef}
-          contentContainerStyle={{ paddingBottom: 125, marginBottom: 0 }}
-          scrollEventThrottle={16} >
-
-          {/* AVATAR */}
-            <Animated.View style={[ imageAnimatedStyle,{  marginTop: 0, marginBottom: 10, width: '100%'}]}>
-              <View style={{ top: 0, width: '100%', zIndex: 11,  backgroundColor: Colors.primary, }} >
-                <View
-                    style={{ width: "100%", marginTop: 0, height:175 ,alignContent:'center', alignItems:'center'}}
-                >
-                  <Image
-                    source={{ uri: `${ profile?.image }` }}
-                    style={[profile?.super ? {borderColor: Colors.golden }: {borderColor: 'white'}, { borderRadius: altitudo(11.75), borderWidth: 10, width: altitudo(21.5), height:altitudo(21.5)}]}
-                  ></Image>
-                  {isSuper ? (
-                    <View style={{height: 300, width: 300, position: 'absolute'}}>
-                      <View style={{ alignItems: 'center', position: 'absolute', right: latitudo(17.5), top: latitudo(27.5), backgroundColor: 'rgba(255,255,255,0.75)', borderColor: Colors.bg, borderRadius: altitudo(5), borderWidth: 5, width: altitudo(7), aspectRatio: 1 }}>
-                          <Icon provider='AntDesign' name='star' size={altitudo(4)} color={Colors.primary} style={styles.iconSuperHero} />
-                          <Text style={[{ fontFamily: 'mon-sb', fontSize: 8, color: Colors.primary, marginTop: -3 }]}>super</Text>
-                      </View>
-                    </View>
-                ): null}
-                </View>
-              </View>
-            </Animated.View>
-
-          {/* INFO AREA */}
-          <View style={{ position: "relative", zIndex: 2, backgroundColor: Colors.bg, height: altitudo(75), paddingHorizontal: latitudo(5), paddingTop: altitudo(4) }}>
-
-            {/* PERSONAL INFO */}
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: latitudo(2), width: '100%' }}>
-              <Text style={[dtexts.textMain1]}>{profile?.name}</Text>
-              {heroUser?.user && !itsMe &&
-                <View style={{position: 'absolute', right: 0, top: 0 }}>
-                  <TouchableOpacity
-                  style={{marginVertical: 0}}
-                  onPress={hireAgain}
-                  >
-                      <Image
-                          source={require('@/assets/images/hire-again1.png')}
-                          style={{height: 40, width: 40, marginTop: 10}}
-                          />
-                  </TouchableOpacity>
-                </View>
-
-              }
-            </View>
-            <Text style={[{ fontFamily: 'mon', fontSize: altitudo(1.75), fontWeight: "bold", color: Colors.g4, zIndex: 5, marginLeft:0 }]}>{ profile?.city } </Text>
-            <Text style={{ fontSize: 11, fontFamily: 'mon', width: 100, color: Colors.g3}}>{distance().toFixed(2)} miles</Text>
-
-            {/* MAIN INFOS */}
-            <>
-            <View style={dstyles.divider} />
-            
-              <View style={{ flexDirection: 'row' }}>
-                <View style={{ width: '65%' }}>
-                  <Text style={[{ fontFamily: 'mon-b', fontSize: altitudo(1.5) }]}>About</Text>
-                  {itsMe ?
-                      <TextInput 
-                          style={styles.textName}
-                          value={description}
-                          onChangeText={(newValue) => { changeUserDescription(newValue) }}
-                          placeholder="Introduce yourself"
-                          placeholderTextColor={Colors.g3}
-                          autoCorrect={false}
-                          multiline
-                      ></TextInput>
-                      :                            
-                      <Text style={styles.textName}>{profile?.description}</Text>
-                  }
-                 
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Text style={[{ fontFamily: 'mon-b', fontSize: altitudo(1.5) }]}>pets</Text>
-                  <Text style={[{ fontFamily: 'mon', fontSize: altitudo(1.618) }]}><Text style={{ fontSize: altitudo(4) }}>{ petCounter('dog') }</Text> dogs</Text>
-                  <Text style={[{ fontFamily: 'mon', fontSize: altitudo(1.618) }]}><Text style={{ fontSize: altitudo(4) }}>{ petCounter('cat') }</Text> cats</Text>
-                </View>
-              </View>
-
-              { retrieveServicesAndCounter() }
-            </>
-
-          </View>          
-
-        </Animated.ScrollView>  
-        {heroUser?.user &&
-        <View style={{position: 'absolute', width: '100%', height: '100%', top: altitudo(25)}}>
-          <View style={{position: 'relative', width: '100%', height: '100%'}}>
-            <FloatingHire
-              visible={show}
-              onClose={closeHireAgain}
-              initialService={null}
-              initialPet={null}
-              initialDate={null}
-              targetHero={heroUser}
-            />  
-            </View>      
-          </View>      
-        }
+    <ProfileSheet title={own ? 'My profile' : 'Profile'} settings={own}>
+      <View style={{ alignItems: 'center', gap: 9, paddingTop: 6 }}>
+        <View style={{ borderRadius: 66, padding: 5, borderColor: '#eccda9', borderWidth: 1 }}>
+          <Avatar name={profile.name} size={112} uri={profile.image} />
+        </View>
+        <Text
+          style={[
+            s.title,
+            { fontSize: 31, lineHeight: 37, textAlign: 'center', letterSpacing: -0.8 },
+          ]}
+        >
+          {profile.name}
+        </Text>
+        {(!!profile.city || !!distance) && (
+          <View style={[s.row, { gap: 5 }]}>
+            <Ionicons name="location-outline" size={17} color={c.accent} />
+            <Text style={{ flexShrink: 1, fontSize: 15, color: c.muted }}>
+              {[profile.city, distance ? distance.toFixed(1) + ' mi away' : '']
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          </View>
+        )}
+        {!!activeHero?.super && <Text style={s.label}>Super Hero</Text>}
       </View>
-    </View >
-  )
+      {provider && !own && (
+        <Pressable accessibilityRole="button" style={s.pill} onPress={() => open(true)}>
+          <Text style={s.cta}>Book care</Text>
+        </Pressable>
+      )}
+      <View style={[s.card, { backgroundColor: c.cream, borderWidth: 0, borderRadius: 20 }]}>
+        {own || profile.description ? (
+          <About
+            title={own ? 'About me' : 'About'}
+            value={profile.description}
+            placeholder="Share a little about yourself and your pets."
+            save={
+              own
+                ? async (description) => {
+                    if (!user?._id) throw Error();
+                    const saved = await updateUser(user._id, { description });
+                    methods.setUser(saved);
+                  }
+                : undefined
+            }
+          />
+        ) : (
+          <Text style={s.body}>No introduction yet.</Text>
+        )}
+      </View>
+      {own && (
+        <>
+          <HomePets />
+          <View style={{ gap: 12 }}>
+            <Text style={[s.subtitle, { fontSize: 23 }]}>My bookings</Text>
+            {!bookings.length ? (
+              <Pressable
+                accessibilityRole="button"
+                style={[s.row, { minHeight: 48 }]}
+                onPress={() => router.push('/(auth)/explore')}
+              >
+                <Ionicons name="calendar-outline" size={22} color={c.accent} />
+                <Text style={[s.body, { flex: 1 }]}>No bookings yet</Text>
+                <Text style={s.link}>Find care</Text>
+              </Pressable>
+            ) : (
+              bookings.slice(0, all ? bookings.length : 3).map(({ entry, role }, i) => {
+                const contract = entry.contract;
+                const date = new Date(contract.date?.start);
+                return (
+                  <Pressable
+                    accessibilityRole="button"
+                    key={role + i}
+                    style={[s.row, { minHeight: 54 }]}
+                    onPress={() =>
+                      router.push({
+                        pathname: '/user/service',
+                        params: {
+                          service: JSON.stringify(contract),
+                          hero: JSON.stringify(entry.contractee),
+                          contractor: JSON.stringify(entry.contractor),
+                        },
+                      })
+                    }
+                  >
+                    <Ionicons name="calendar-outline" size={21} color={c.accent} />
+                    <View style={{ flex: 1, gap: 3 }}>
+                      <Text style={{ fontSize: 16, fontWeight: '600', color: c.ink }}>
+                        {offerings[contract.service as keyof typeof offerings] || contract.service}
+                      </Text>
+                      <Text style={{ color: c.muted }}>
+                        {role}
+                        {Number.isFinite(date.getTime())
+                          ? ' · ' +
+                            date.toLocaleString('en-US', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                              hour: 'numeric',
+                              minute: '2-digit',
+                            })
+                          : ''}
+                      </Text>
+                    </View>
+                    <Ionicons name="chevron-forward" color={c.muted} size={18} />
+                  </Pressable>
+                );
+              })
+            )}
+            {bookings.length > 3 && (
+              <Pressable accessibilityRole="button" style={s.center} onPress={() => expand(!all)}>
+                <Text style={s.link}>{all ? 'Show less' : 'See all bookings'}</Text>
+              </Pressable>
+            )}
+          </View>
+        </>
+      )}
+      <ReviewList uid={profile.uid} />
+      {provider && !own && show && (
+        <FloatingHire
+          visible={show}
+          onClose={() => open(false)}
+          initialPet={null}
+          initialDate={null}
+          initialService={null}
+          targetHero={provider}
+        />
+      )}
+    </ProfileSheet>
+  );
 }
-
-
-
-
-const styles = StyleSheet.create({
-  container: {
-    backgroundColor: 'white',
-    height: altitudo(92.5),
-    marginBottom: altitudo(7.5),
-  },
-
-  cont1: {
-    flexDirection: 'row',
-    width: '100%',
-    paddingHorizontal: latitudo(2.5),
-    gap: latitudo(5),
-    justifyContent: 'center',
-  },
-
-  ButtonAtTheBottom: {
-    backgroundColor: 'white',
-    borderRadius: latitudo(5),
-    paddingHorizontal: latitudo(5),
-    paddingVertical: altitudo(2),
-    alignItems: 'center',
-    gap: altitudo(1),
-    borderWidth: 1,
-    elevation: 5,
-  },
-
-  pressable1: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  pressable2: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: latitudo(5),
-    paddingHorizontal: latitudo(3),
-    paddingVertical: altitudo(0.5),
-    gap: latitudo(1),
-    elevation: 3,
-  },
-
-  avatarCheck: {
-    position: 'absolute',
-    bottom: altitudo(2),
-    flexDirection: 'row',
-    paddingVertical: altitudo(2),
-    justifyContent: 'center',
-    // justifyContent: 'space-evenly',
-    width: latitudo(100),
-    alignItems: 'center',
-    gap: latitudo(2),
-  },
-
-  buttonInfos: {
-    width: latitudo(20),
-    alignItems: 'center',
-    gap: altitudo(0.5),
-  },
-
-  textName: {
-    textAlign: 'center',
-    color: 'black',
-    fontSize: altitudo(1.75),
-    fontFamily: 'mon',
-    flex: 1,
-    textAlignVertical: "top",
-    verticalAlign: "top",
-    marginTop: 10,
-    height: altitudo(25)
-  },
-
-  rotonda: {
-      position: 'relative',
-      zIndex: 10,
-      bottom: -20,
-      alignSelf: 'center',
-      aspectRatio: 1,
-      borderRadius: '100%',
-      borderColor: Colors.bg,
-      backgroundColor: Colors.g4
-  },
-
-  urgent: {
-    backgroundColor: Colors.redish,
-    fontSize: 14,
-    color: 'white'
-  },
-
-  average: {
-    backgroundColor: Colors.primary,
-    fontSize: 12,
-    color: 'white'
-  },
-
-  iconSuperHero: {
-    margin: 5,
-    marginBottom: 0,
-    aspectRatio: 1,
-    borderRadius: latitudo(5),
-    justifyContent: 'center',
-    alignItems: 'center',
-    zIndex: 10000
-  },
-});
-
-export default ModalProfile

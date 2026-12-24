@@ -47,6 +47,14 @@ export const useSession = () => {
     return () => { active = false; clearTimeout(timer); controller.abort(); };
   }, []);
 
+  // Keep confirmed pet edits, new photos and removals across launches.
+  useEffect(() => {
+    if (restoring || !token || !user?.uid || pets.some(pet => pet.owner !== user.uid)) return;
+    AsyncStorage.setItem('pets', JSON.stringify(pets)).catch(() => {
+      console.warn('Could not cache pet profiles');
+    });
+  }, [pets, restoring, token, user?.uid]);
+
   const updateSession = (userData: any) => {
     setSession(prev => ({ ...prev, user: userData }));
     AsyncStorage.setItem('user', JSON.stringify(userData));

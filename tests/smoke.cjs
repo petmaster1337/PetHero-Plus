@@ -552,6 +552,58 @@ async function main() {
   await tick();
   assert.equal(gps, 2);
   pass('denial, foreground, background, resume, stop');
+  for (const file of ['app/(tabs)/index.tsx', 'app/(auth)/loginScreen.tsx']) {
+    assert(!/pixie\.webp|olive\.webp/i.test(read(file)));
+    assert(read(file).includes('care-pair.svg'));
+  }
+  pass('no unrelated pet portraits on welcome or home');
+  const sheet = mocks['@/components/ProfileSheet'] = load('components/ProfileSheet.tsx');
+  assert.equal(sheet.readProfile('{invalid'), null);
+  let ownPets = [];
+  const owner = {uid: 'owner', name: 'Test user'};
+  mocks['@/providers/AuthProvider'].useAuth = () => ({
+    user:owner, pets:ownPets, methods:{setPets:list=>ownPets=list}, token:'test'
+  });
+  mocks['expo-router'].useRouter = () => ({canGoBack:()=>true,back:()=>{}});
+  let petWrites=0, photoId;
+  mocks['@/services/event.service'] = {
+    uploadImage:async (_,id)=>{photoId=id;return 'https://fixture.invalid/pet.jpg'}
+  };
+  mocks['@/services/pet.service'] = {
+    createPet: async p=>({...p,_id:'db-id'}),
+    updatePet: async (id,patch)=>{assert.equal(id,'db-id');petWrites++;return {...ownPets[0],...patch}}
+  };
+  const add=screen('app/(modals)/addPet.tsx');
+  await find(add(), x=>x.props?.accessibilityLabel==='Choose pet photo').onPress();
+  assert(photoId);
+  await press(add(),'Save pet');
+  assert.equal(ownPets.length,0);
+  find(add(), x=>x.type==='Input').onChangeText('  Milo  ');
+  for(const label of ['Cat','Small','Male'])press(add(),label);
+  await press(add(),'Save pet');
+  assert.equal(ownPets[0].uid,photoId);
+  assert.equal(ownPets[0].name,'Milo');
+  assert.equal(ownPets[0].owner,owner.uid);
+  assert.equal(ownPets[0]._id,'db-id');
+  pass('photo and pet share one ID, required fields checked and server ID retained');
+  params={petProfile: JSON.stringify(ownPets[0])};
+  const showPet=screen('app/(modals)/pet.tsx');
+  mocks['@/services/event.service'].uploadImage=async ()=>'';
+  await find(showPet(),x=>x.props?.accessibilityLabel==='Change pet photo').onPress();
+  assert.equal(petWrites,0);
+  const bio=find(showPet(),x=>x.type===sheet.About);
+  await bio.save('Gentle walks');
+  assert.equal(petWrites,1);
+  assert.equal(ownPets[0].description,'Gentle walks');
+  assert(ownPets[0].image.includes('pet.jpg'));
+  ownPets=[];
+  mocks['@/services/user.service'].getUserByUid=async()=>owner;
+  params={petProfile:JSON.stringify({uid:'someone-else',_id:'different',owner:'owner',name:'Other pet'})};
+  const other=showPet();
+  assert(!nodes(other).includes('Remove pet'));
+  assert.equal(find(other,x=>x.type===sheet.About).save,undefined);
+  pass('cancel photo, save care notes, hide edit and delete for pets outside account');
+
 }
 main().catch((e) => {
   console.error(e);

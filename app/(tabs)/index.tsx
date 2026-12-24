@@ -28,7 +28,7 @@ export default function Home() {
             onPress={() =>
               router.push({
                 pathname: '/user/profile',
-                params: { userProfile: JSON.stringify(user) },
+                params: { userProfile: JSON.stringify({ uid: user?.uid }) },
               })
             }
           >
@@ -58,10 +58,9 @@ export default function Home() {
           <View
             style={{ flex: 1, padding: 18, paddingRight: 8, justifyContent: 'center', gap: 10 }}
           >
-            <Text style={s.label} numberOfLines={1}>
-              {pet?.name ? 'For ' + pet.name : 'Pet care'}
+            <Text style={[s.subtitle, { fontSize: 26, lineHeight: 30 }]}>
+              Find a local <Text style={s.italic}>Hero.</Text>
             </Text>
-            <Text style={[s.subtitle, { fontSize: 25, lineHeight: 29 }]}>Find a local Hero</Text>
             <View
               style={[
                 s.pill,
@@ -79,16 +78,12 @@ export default function Home() {
               <Ionicons name="arrow-forward" color={c.orange} size={17} />
             </View>
           </View>
-          <View style={{ width: '43%', minHeight: 180, overflow: 'hidden' }}>
+          <View style={{ width: '45%', minHeight: 160 }}>
             <Image
-              source={
-                pet?.type === 'cat'
-                  ? require('@/assets/images/olive.webp')
-                  : require('@/assets/images/pixie.webp')
-              }
-              contentFit="cover"
-              contentPosition={{ top: '68%' }}
-              style={{ position: 'absolute', height: '100%', width: '100%' }}
+              source={require('@/assets/images/care-pair.svg')}
+              contentFit="contain"
+              contentPosition="bottom"
+              style={{ position: 'absolute', width: '100%', height: '100%' }}
             />
           </View>
         </Pressable>

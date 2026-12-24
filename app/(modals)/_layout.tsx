@@ -20,7 +20,7 @@ const LayoutModals = () => {
 
       <Stack.Screen name='pet'
         options={{
-          header: () => <SetHeader title="Pet" style={{marginTop: 0}} />,
+          headerShown: false,
         }}
       />
       <Stack.Screen name='beHero' 
@@ -40,7 +40,7 @@ const LayoutModals = () => {
         />
       <Stack.Screen name='addPet'
         options={{
-          header: () => <SetHeader title="Add Pet" style={{marginTop: 0}} />,
+          headerShown: false,
         }}
       />
 
