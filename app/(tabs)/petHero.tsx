@@ -289,7 +289,7 @@ const PetHero = () => {
                  {stage===1&&stay&&serviceSelected==='hotel'&&<View style={{padding:20,gap:12}}>
                 <Text style={ui.label}>Boarding with {choice?.name}</Text>
                 <Text style={ui.subtitle}>{shortDate(stay.start)} – {shortDate(stay.end)} · {nights(stay)} {nights(stay)===1?'night':'nights'}</Text>
-                <Pressable style={ui.center} onPress={()=>router.push({pathname:'/(auth)/explore',params:{service:'hotel',pet:petType}})}><Text style={ui.link}>Change dates or Hero</Text></Pressable>
+                <Pressable style={ui.center} onPress={()=>router.push({pathname:'/(auth)/explore',params:{service:'hotel',pet:petType,heroId:choice?.id}})}><Text style={ui.link}>Change dates or Hero</Text></Pressable>
                 <Pressable style={ui.pill} disabled={checking} onPress={selectHero}><Text style={ui.cta}>{checking?'Checking availability…':'Review booking'}</Text></Pressable>
                 </View>}
                 {stage === 1 && serviceSelected!=='hotel' && (

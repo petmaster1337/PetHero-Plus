@@ -1,3 +1,4 @@
+import {bookedNights} from '@/constants/boarding';
 import { altitudo, Colors, latitudo } from '@/constants/Constants';
 import { Data, DataPropsIndex } from '@/constants/Services';
 import { useRouter, useLocalSearchParams } from 'expo-router';
@@ -83,7 +84,7 @@ const UserAccept = () => {
         const time = new Date(contractObj.date.end).getTime() - new Date(contractObj.date.start).getTime();
         const index: DataPropsIndex  = contractObj.service;
         let param = Data[index].billing;
-        return Math.floor(time / param);
+        return index==='hotel'?bookedNights(contractObj.date.start,contractObj.date.end):Math.floor(time / param);
     }
 
 

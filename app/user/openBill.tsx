@@ -1,3 +1,4 @@
+import {bookedNights} from '@/constants/boarding';
 import { BookingReceipt } from '@/components/BookingReceipt';
 import { ui, palette, offerings } from '@/components/CareBrand';
 import { amounts, money } from '@/constants/servicePricing';
@@ -68,7 +69,7 @@ const OpenBill = () => {
     const service = contract?.service;
     const ms = new Date(end).getTime() - new Date(start).getTime();
     const serv = service as keyof typeof Data;
-    const answer = Math.floor(ms / Data[serv].billing);
+    const answer = serv==='hotel'?bookedNights(start,end):Math.floor(ms / Data[serv].billing);
     return answer;
   }
 

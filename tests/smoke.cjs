@@ -242,6 +242,9 @@ async function main() {
   mocks['@/constants/Constants'].TRANSACTION_FEE = 0.04;
   const calendar=mocks['@/constants/boarding']=load('constants/boarding.ts');
   const {validStay,chooseDate,nights,dayKey,offset}=calendar;
+  assert.equal(calendar.bookedNights('2026-12-24T12:00:00','2026-12-26T12:00:00'),2);
+  assert.equal(calendar.bookedNights('2026-12-24T07:00:00','2026-12-24T19:00:00'),1);
+  assert.equal(calendar.bookedNights('2027-03-13T12:00:00','2027-03-15T12:00:00'),2);
   const before='2026-12-28';
   const closedDates=['2027-01-02'];
   const selected=chooseDate(calendar.emptyStay,'2026-12-31',closedDates,before);

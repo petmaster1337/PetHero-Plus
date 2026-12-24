@@ -1,3 +1,4 @@
+import {bookedNights} from '@/constants/boarding';
 import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity, Platform } from 'react-native';
@@ -64,7 +65,7 @@ const ContractView = () => {
             setPet(_pet);
             setHero(_hero);
         }
-        if (hero.user._id === user._id && contract) {
+        if (hero?.user?._id === user?._id && contract) {
             const contractor = await getUserById(contract.contractor)
             setProfile(contractor);
             setSuperUser(false);    
@@ -80,6 +81,10 @@ const ContractView = () => {
   if (!contract) return <Text>Loading...</Text>;
 
   const onHireAgain = async () => {
+    if(contract.service==='hotel'){
+      router.push({pathname:'/(auth)/explore',params:{service:'hotel',pet:pet?.type==='cat'?'cats':'dogs',heroId:hero?._id}});
+      return;
+    }
     setHireAgain(!hireAgain);
     await sendRequest();
     
@@ -94,7 +99,7 @@ const ContractView = () => {
     }
 
     const index: DataPropsIndex = contract.service as DataPropsIndex;
-    const times = Math.floor(timerDifference() / Number(Data[index].billing));
+    const times = index==='hotel'?bookedNights(contract.date.start,contract.date.end):Math.floor(timerDifference() / Number(Data[index].billing));
     const sendRequest = async () => {
         try {
             const data = {

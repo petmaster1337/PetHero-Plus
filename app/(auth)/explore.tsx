@@ -25,6 +25,10 @@ export default function Explore() {
   const { methods, isAuthenticated, user } = useAuth();
   const initial = useLocalSearchParams();
   const [query, setQuery] = useState<Search>({
+    id:
+      typeof initial.heroId === 'string' && /^[a-z0-9]{24}$/i.test(initial.heroId)
+        ? initial.heroId
+        : undefined,
     pet: initial.pet === 'cats' ? 'cats' : 'dogs',
     service: initial.service === 'hotel' ? 'hotel' : undefined,
     page: 0,
@@ -155,7 +159,9 @@ export default function Explore() {
     return query.service ? keys.includes(query.service) : keys.length > 0;
   });
   const showDemo =
-    BOOKING_DEMO && (preview || (!live.length && !query.city && query.lat === undefined));
+    BOOKING_DEMO &&
+    !query.id &&
+    (preview || (!live.length && !query.city && query.lat === undefined));
   const visible = showDemo
     ? examples.map((sample) => ({
         ...sample,
@@ -311,6 +317,11 @@ export default function Explore() {
               <Text style={s.label}>Try a booking</Text>
               <Text style={{ fontSize: 13, color: c.muted }}>Sample profiles</Text>
             </View>
+          )}
+          {query.id && (
+            <Pressable style={s.center} onPress={() => manual('')}>
+              <Text style={s.link}>Browse all Heroes</Text>
+            </Pressable>
           )}
           {visible.map((hero) => (
             <ProfileCard

@@ -51,3 +51,12 @@ export function sampleBlocks(id: string, today = dayKey(new Date())) {
 }
 export const shortDate = (key: string) =>
   localDay(key).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
+// The elapsed hours of an overnight stay vary when clocks change.
+// A legacy single-night record may also be only twelve hours long.
+export function bookedNights(start: string | number | Date, end: string | number | Date) {
+  const a = new Date(start),
+    b = new Date(end);
+  if (!(b.getTime() > a.getTime())) return 0;
+  return Math.max(1, nights({ start: dayKey(a), end: dayKey(b) }));
+}

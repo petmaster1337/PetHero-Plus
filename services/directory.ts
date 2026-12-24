@@ -21,6 +21,7 @@ export type Card = Pick<Choice, 'id' | 'name'> & {
   rates: Partial<Record<Service, number>>;
 };
 export type Search = {
+  id?: string;
   city?: string;
   lat?: number;
   lng?: number;
