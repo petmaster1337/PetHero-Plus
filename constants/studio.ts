@@ -54,3 +54,4 @@ export function validCheckout(url: string) {
     /^https:\/\/checkout\.stripe\.com\/c\/pay\/cs_(?:test|live)_[A-Za-z0-9]+(?:#.*)?$/.test(url)
   );
 }
+export const countPieces = (items: Line[]) => items.reduce((sum, item) => sum + item.quantity, 0);

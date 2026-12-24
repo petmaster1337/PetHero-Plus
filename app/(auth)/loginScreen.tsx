@@ -1,9 +1,10 @@
+import StudioEntry from '@/components/StudioEntry';
 import { Image } from 'expo-image';
 import { Ionicons } from '@expo/vector-icons';
 
 import { nights } from '@/constants/boarding';
 import { amounts, money } from '@/constants/servicePricing';
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import {
   ActivityIndicator,
   useWindowDimensions,
@@ -43,7 +44,9 @@ function signalTestLaunch() {
 }
 
 export default function LoginScreen() {
-  const compact = useWindowDimensions().width < 370;
+  const { width, height } = useWindowDimensions();
+  const compact = width < 370 || height < 740;
+  const passwordField = useRef<TextInput>(null);
   const [form, setForm] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -97,9 +100,17 @@ export default function LoginScreen() {
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
-          <View style={s.between}>
-            <Pressable accessibilityLabel="PetHero welcome" onPress={() => setForm(false)}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[s.page, { gap: compact ? 10 : 14 }]}
+          showsVerticalScrollIndicator={false}
+        >
+          <View style={[s.between, { flexWrap: 'wrap' }]}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="PetHero welcome"
+              onPress={() => setForm(false)}
+            >
               <Brand />
             </Pressable>
             <Pressable onPress={() => router.push('/(auth)/registerScreen')} style={s.center}>
@@ -120,7 +131,7 @@ export default function LoginScreen() {
                 source={require('@/assets/images/care-pair.svg')}
                 contentFit="contain"
                 contentPosition="bottom"
-                style={{ width: '100%', height: compact ? 124 : 170 }}
+                style={{ width: '100%', height: compact ? 116 : 162 }}
               />
               <View
                 style={{
@@ -173,7 +184,7 @@ export default function LoginScreen() {
             </View>
           ) : (
             <View style={{ gap: 12 }}>
-              <View style={s.between}>
+              <View style={[s.between, { flexWrap: 'wrap' }]}>
                 <Text style={s.subtitle}>Welcome back</Text>
                 <Pressable style={s.center} disabled={loading} onPress={() => setForm(false)}>
                   <Text style={s.link}>Back</Text>
@@ -185,6 +196,8 @@ export default function LoginScreen() {
                 onChangeText={setEmail}
                 keyboardType="email-address"
                 autoComplete="email"
+                returnKeyType="next"
+                onSubmitEditing={() => passwordField.current?.focus()}
                 autoCorrect={false}
                 autoCapitalize="none"
                 style={s.field}
@@ -194,6 +207,8 @@ export default function LoginScreen() {
               <View style={[s.field, s.row]}>
                 <TextInput
                   style={{ flex: 1, fontSize: 16, color: c.ink, minHeight: 50 }}
+                  ref={passwordField}
+                  returnKeyType="go"
                   accessibilityLabel="Password"
                   placeholder="Password"
                   placeholderTextColor={c.muted}
@@ -237,13 +252,11 @@ export default function LoginScreen() {
               <Text style={[s.link, { fontSize: 16 }]}>Explore as a guest</Text>
               <Ionicons name="arrow-forward" size={17} color={c.accent} />
             </Pressable>
-            <Text style={{ fontSize: 13, color: c.muted }}>
-              No account or location access needed
+            <Text style={{ fontSize: 13, textAlign: 'center', color: c.muted }}>
+              Browse without sharing your location
             </Text>
-            <Pressable style={s.center} onPress={() => router.push('/(auth)/studio')}>
-              <Text style={s.link}>Shop PetHero Studio</Text>
-            </Pressable>
           </View>
+          {!choice && !form && <StudioEntry guest />}
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>

@@ -63,3 +63,7 @@ global.fetch = async (path, options) => {
     'PASS Studio pricing, consent, sandbox, origin, currency units, mismatches and repeat attempts',
   );
 })();
+assert.equal(prices.countPieces(items), 3);
+assert.equal(prices.countPieces([]), 0);
+assert.equal(prices.total([{...items[1], quantity:5}]), 15594);
+assert.equal(prices.total([{...items[0], product:'lamp',option:1}]),5598);

@@ -23,8 +23,12 @@ export function Brand() {
       accessible
       accessibilityLabel="PetHero Plus"
     >
-      <Image source={require('@/assets/images/logo-splash2.png')} style={{ width: 42, height: 42 }} />
+      <Image
+        source={require('@/assets/images/logo-splash2.png')}
+        style={{ width: 42, height: 42 }}
+      />
       <Text
+        maxFontSizeMultiplier={1.15}
         style={{
           fontFamily: serif,
           fontWeight: 'bold',
@@ -35,7 +39,12 @@ export function Brand() {
       >
         PetHero
       </Text>
-      <Text style={{ marginLeft: -6, marginTop: -10, fontSize: 23, color: palette.accent }}>+</Text>
+      <Text
+        maxFontSizeMultiplier={1.15}
+        style={{ marginLeft: -6, marginTop: -10, fontSize: 23, color: palette.accent }}
+      >
+        +
+      </Text>
     </View>
   );
 }
@@ -52,7 +61,13 @@ export const ui = StyleSheet.create({
   },
   row: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
-  title: { fontFamily: serif, fontSize: 41, letterSpacing: -1.4, lineHeight: 45, color: palette.ink },
+  title: {
+    fontFamily: serif,
+    fontSize: 41,
+    letterSpacing: -1.4,
+    lineHeight: 45,
+    color: palette.ink,
+  },
   italic: { fontStyle: 'italic', color: palette.accent },
   subtitle: { fontFamily: serif, fontSize: 26, color: palette.ink, letterSpacing: -0.6 },
   label: {

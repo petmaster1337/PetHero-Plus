@@ -1,3 +1,4 @@
+import StudioEntry from '@/components/StudioEntry';
 import React from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { Image } from 'expo-image';
@@ -75,16 +76,16 @@ export default function Home() {
                   alignSelf: 'flex-start',
                   backgroundColor: c.ink,
                   minHeight: 44,
-                  paddingHorizontal: 14,
+                  paddingHorizontal: 11,
                   gap: 7,
                 },
               ]}
             >
-              <Text style={s.cta}>Find care</Text>
+              <Text style={[s.cta, { flexShrink: 1 }]}>Find care</Text>
               <Ionicons name="arrow-forward" color={c.orange} size={17} />
             </View>
           </View>
-          <View style={{ width: '45%', minHeight: 160 }}>
+          <View style={{ width: '40%', minHeight: 160 }}>
             <Image
               source={require('@/assets/images/care-pair.svg')}
               contentFit="contain"
@@ -93,6 +94,7 @@ export default function Home() {
             />
           </View>
         </Pressable>
+        <StudioEntry />
         <HomePets />
         <View style={{ gap: 8 }}>
           <View style={s.between}>

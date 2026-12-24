@@ -16,6 +16,7 @@ export default function TabBarButton({ isFocused, label, routeName, onPress, onL
   return (
     <Pressable
       accessibilityRole="tab"
+      accessibilityLabel={label}
       accessibilityState={{ selected: isFocused }}
       onPress={onPress}
       onLongPress={onLongPress}
@@ -32,7 +33,14 @@ export default function TabBarButton({ isFocused, label, routeName, onPress, onL
       })}
     >
       <Feather name={icon} size={19} color={isFocused ? c.orange : color} />
-      <Text style={{ fontSize: 11.5, fontWeight: '600', color }}>{label}</Text>
+      <Text
+        numberOfLines={1}
+        maxFontSizeMultiplier={1.3}
+        adjustsFontSizeToFit
+        style={{ fontSize: 11.5, fontWeight: '600', color }}
+      >
+        {label}
+      </Text>
     </Pressable>
   );
 }

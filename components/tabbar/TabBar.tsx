@@ -1,17 +1,24 @@
 import { STORE_ENABLED } from '@/constants/featureFlags';
-import { View, StyleSheet, Platform } from 'react-native'
+import { View, StyleSheet, Keyboard } from 'react-native';
 import TabBarButton from './TabBarButton';
-import { altitudo, Colors, latitudo } from '@/constants/Constants';
+
 import React from 'react';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const TabBar = ({ state, descriptors, navigation }: any) => {
-
-
-
-  const {bottom}=useSafeAreaInsets();
+  const { bottom } = useSafeAreaInsets();
+  const [typing, setTyping] = React.useState(false);
+  React.useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setTyping(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  if (typing) return null;
   return (
-    <View style={[styles.tabbar,{bottom:Math.max(12,bottom)}]}>
+    <View style={[styles.tabbar, { bottom: Math.max(12, bottom) }]}>
       {state.routes.map((route: any, index: any) => {
         const { options } = descriptors[route.key];
         const label =
@@ -21,7 +28,11 @@ const TabBar = ({ state, descriptors, navigation }: any) => {
               ? options.title
               : route.name;
 
-        if (['_sitemap', '+not-found'].includes(route.name) || (!STORE_ENABLED && route.name === 'petStore')) return null;
+        if (
+          ['_sitemap', '+not-found'].includes(route.name) ||
+          (!STORE_ENABLED && route.name === 'petStore')
+        )
+          return null;
 
         const isFocused = state.index === index;
 
@@ -47,20 +58,17 @@ const TabBar = ({ state, descriptors, navigation }: any) => {
         return (
           <TabBarButton
             key={route.name}
-            style={styles.tabbarItem}
             onPress={onPress}
             onLongPress={onLongPress}
             isFocused={isFocused}
             routeName={route.name}
-            color={isFocused ? Colors.white : Colors.g1}
             label={label}
-            backgroundColor={isFocused ? Colors.primary : Colors.white}
           />
-        )
+        );
       })}
     </View>
-  )
-}
+  );
+};
 
 const styles = StyleSheet.create({
   tabbar: {
@@ -70,21 +78,18 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     backgroundColor: 'white',
-    marginHorizontal: 'auto',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: '#e7dfd5',
     alignSelf: 'center',
-    borderRadius: latitudo(20),
+    borderRadius: 36,
     borderCurve: 'continuous',
     shadowColor: 'black',
-    shadowOffset: { width: 0, height: 10 },
+    shadowOffset: { width: 0, height: 4 },
     shadowRadius: 10,
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.13,
     elevation: 5,
-    width: '92%', maxWidth: 460,
-
+    width: '92%',
+    maxWidth: 460,
   },
-  tabbarItem: {
-    margin: 'auto'
-  }
-})
-
-export default TabBar
+});
+export default TabBar;

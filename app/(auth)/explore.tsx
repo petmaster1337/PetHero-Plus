@@ -1,3 +1,4 @@
+import StudioEntry from '@/components/StudioEntry';
 import { portraitFor } from '@/components/ProfilePortrait';
 import type { Stay } from '@/constants/boarding';
 import { Ionicons } from '@expo/vector-icons';
@@ -199,7 +200,7 @@ export default function Explore() {
         />
       ) : (
         <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={s.page}>
-          <View style={s.between}>
+          <View style={[s.between, { flexWrap: 'wrap' }]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel="PetHero home"
@@ -264,7 +265,7 @@ export default function Explore() {
                 <Ionicons name="options-outline" size={23} color={filters ? 'white' : c.ink} />
               </Pressable>
             </View>
-            <View style={s.between}>
+            <View style={[s.between, { flexWrap: 'wrap' }]}>
               <Pressable style={[s.center, s.row, { gap: 5 }]} onPress={() => setFilters(!filters)}>
                 <Text style={{ color: c.muted, fontSize: 14 }}>{tag}</Text>
                 <Ionicons
@@ -284,7 +285,7 @@ export default function Explore() {
               </Pressable>
             </View>
             {(query.city || query.lat !== undefined) && (
-              <View style={s.between}>
+              <View style={[s.between, { flexWrap: 'wrap' }]}>
                 <Text style={[s.body, { flex: 1 }]}>{query.city || 'Within 25 miles'}</Text>
                 <Pressable style={s.center} onPress={() => manual('')}>
                   <Text style={s.link}>All areas</Text>
@@ -295,7 +296,7 @@ export default function Explore() {
           </View>
           {filters && (
             <View style={s.card}>
-              <View style={s.between}>
+              <View style={[s.between, { flexWrap: 'wrap' }]}>
                 <Text style={s.subtitle}>Filters</Text>
                 <Pressable style={s.center} onPress={() => setFilters(false)}>
                   <Text style={s.link}>Done</Text>
@@ -322,8 +323,9 @@ export default function Explore() {
               </View>
             </View>
           )}
+          {!isAuthenticated && !query.id && !filters && <StudioEntry guest />}
           {showDemo && (
-            <View style={s.between}>
+            <View style={[s.between, { flexWrap: 'wrap' }]}>
               <Text style={s.label}>Try a booking</Text>
               <Text style={{ fontSize: 13, color: c.muted }}>Sample profiles</Text>
             </View>

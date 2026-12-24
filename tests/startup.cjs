@@ -39,9 +39,10 @@ for (const platform of ['ios','android']) {
     platform + ': unknown initial screen ' + config.initialRouteName + ', expected one of ' + Object.keys(config.screens).join(', '));
   assert.equal(config.initialRouteName, 'index');
   assert.equal(config.screens.index, '');
-  for (const name of ['initial', 'loginScreen','explore']) {
+  for (const name of ['initial', 'loginScreen','explore','studio']) {
     assert(Object.hasOwn(config.screens['(auth)'].screens, name));
   }
+  assert(Object.hasOwn(config.screens['(tabs)'].screens,'petStore'));
   getRoutes(context, options);
   console.log('PASS ' + platform + ' launch and guest routes');
 }
