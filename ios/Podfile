@@ -19,6 +19,16 @@ ENV['RCT_USE_PREBUILT_RNCORE'] ||= '1' if podfile_properties['ios.buildReactNati
 app_ios_minimum = podfile_properties['ios.deploymentTarget'] || '15.1'
 platform :ios, app_ios_minimum
 
+# Stripe RN 0.50.3 forward-declares STPPaymentStatus as unsigned, while
+# Xcode 27 generates a signed Swift enum. Restrict the workaround to this SDK.
+stripe_rn = File.expand_path('../node_modules/@stripe/stripe-react-native', __dir__)
+if JSON.parse(File.read(File.join(stripe_rn, 'package.json')))['version'] == '0.50.3'
+  header = File.join(stripe_rn, 'ios/StripeSwiftInterop.h')
+  original = File.read(header)
+  corrected = original.sub('NS_ENUM(NSUInteger, STPPaymentStatus)', 'NS_ENUM(NSInteger, STPPaymentStatus)')
+  File.write(header, corrected) if original != corrected
+end
+
 prepare_react_native_project!
 
 target 'pethero' do
