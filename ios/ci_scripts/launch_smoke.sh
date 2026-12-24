@@ -39,7 +39,7 @@ for attempt in 1 2; do
   data=$(xcrun simctl get_app_container "$sim" "$id" data)
   marker="$data/Documents/pethero-login-ready"
   rm -f "$marker"
-  xcrun simctl launch --console "$sim" "$id" >"$work/console" 2>&1 &
+  SIMCTL_CHILD_PETHERO_SMOKE=1 xcrun simctl launch --console "$sim" "$id" >"$work/console" 2>&1 &
   pid=$!
   for second in {1..35}; do
     sleep 1
@@ -49,14 +49,24 @@ for attempt in 1 2; do
   if ! kill -0 "$pid" 2>/dev/null || [[ ! -s "$marker" ]]; then
     echo "PET_HERO_SMOKE FAILED: launch $attempt did not reach stable guest button"
     if kill -0 "$pid" 2>/dev/null; then echo "Process still running"; else echo "Process exited"; fi
+    echo "Allow time for iOS crash reporter"
+    sleep 38
+    echo "CI simulator: console, native startup and crash reports"
+    if [[ -e "$data/Documents/launch-trace" ]]; then
+      grep -Eiv 'token|authorization|password|secret|pk_live|@' "$data/Documents/launch-trace" | cut -c1-420 || true
+    fi
+    tail -30 "$work/console" | grep -Eiv 'token|authorization|password|secret|pk_live|@' | cut -c1-360 || true
     xcrun simctl spawn "$sim" log show --last 60s --style compact --predicate 'process == "pethero"' >"$work/simlog" 2>/dev/null || true
-    for file in "$work/console" "$work/simlog"; do
+    wc -c "$work/console" "$work/simlog"
+    for file in "$work/simlog"; do
       grep -Ei 'exception|fatal|error:|reason:|terminat|invariant|dyld|not found|undefined|abort|NSInvalid|missing|unable|failed|unexpected|crash|assertion|unrecognized|SIG[A-Z]+|cannot' "$file" | grep -Eiv 'token|authorization|password|secret|pk_live|@' | tail -18 | cut -c1-400 || true
     done
     python3 - <<'PYTHON'
 import json, pathlib, re
 folder = pathlib.Path.home() / 'Library/Logs/DiagnosticReports'
-for f in sorted(folder.glob('pethero*.ips'),key=lambda f:f.stat().st_mtime,reverse=True)[:1]:
+candidates=[f for root in [folder,pathlib.Path('/Library/Logs/DiagnosticReports')] for f in root.rglob('*.ips') if 'pethero' in f.name.lower()]
+print("LAUNCH available crash reports",len(candidates))
+for f in sorted(candidates,key=lambda f:f.stat().st_mtime,reverse=True)[:1]:
     with f.open() as fp:
         fp.readline()
         d=json.load(fp)
@@ -65,7 +75,7 @@ for f in sorted(folder.glob('pethero*.ips'),key=lambda f:f.stat().st_mtime,rever
         if not re.search('token|password|secret|pk_live|authorization|@',v,re.I):
             print('LAUNCH',k,v)
     for thread in [dict(frames=d.get('lastExceptionBacktrace',[]))]+[t for t in d.get('threads',[]) if t.get('triggered')]:
-        for frame in thread['frames'][:22]:
+        for frame in thread['frames'][:32]:
             print('FRAME',str(frame.get('symbol','unknown'))[:160])
 PYTHON
     exit 1

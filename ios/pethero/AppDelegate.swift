@@ -2,6 +2,16 @@ import Expo
 import React
 import ReactAppDependencyProvider
 
+#if targetEnvironment(simulator)
+// Only for fresh simulator containers created by the CI launch test.
+private func launchTrace(_ value: String) {
+  guard ProcessInfo.processInfo.environment["PETHERO_SMOKE"] == "1" else { return }
+  let file = URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Documents/launch-trace")
+  let old = (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+  try? (old + String(value.prefix(600)) + "\n").write(to: file, atomically: true, encoding: .utf8)
+}
+#endif
+
 @UIApplicationMain
 public class AppDelegate: ExpoAppDelegate {
   var window: UIWindow?
@@ -13,6 +23,14 @@ public class AppDelegate: ExpoAppDelegate {
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
+    #if targetEnvironment(simulator)
+    if ProcessInfo.processInfo.environment["PETHERO_SMOKE"] == "1" {
+      launchTrace("didFinishLaunching")
+      NSSetUncaughtExceptionHandler { e in
+        launchTrace("Exception " + e.name.rawValue + " " + (e.reason ?? ""))
+      }
+    }
+    #endif
     let delegate = ReactNativeDelegate()
     let factory = ExpoReactNativeFactory(delegate: delegate)
     delegate.dependencyProvider = RCTAppDependencyProvider()
@@ -23,13 +41,23 @@ public class AppDelegate: ExpoAppDelegate {
 
 #if os(iOS) || os(tvOS)
     window = UIWindow(frame: UIScreen.main.bounds)
+    #if targetEnvironment(simulator)
+    launchTrace("starting React Native")
+    #endif
     factory.startReactNative(
       withModuleName: "main",
       in: window,
       launchOptions: launchOptions)
 #endif
 
-    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    #if targetEnvironment(simulator)
+    launchTrace("starting Expo")
+    #endif
+    let launched = super.application(application, didFinishLaunchingWithOptions: launchOptions)
+    #if targetEnvironment(simulator)
+    launchTrace("finished native setup")
+    #endif
+    return launched
   }
 
   // Linking API
