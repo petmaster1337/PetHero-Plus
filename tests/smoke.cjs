@@ -170,6 +170,7 @@ function load(p) {
     transform(p),
     {
       exports,
+      process: { env: {} },
       require: (n) => (n.endsWith('jsx-runtime') ? { jsx, jsxs: jsx } : (mocks[n] ?? {})),
       console,
       setTimeout,

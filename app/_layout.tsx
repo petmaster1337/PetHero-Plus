@@ -7,10 +7,10 @@ import AuthProvider from '@/providers/AuthProvider';
 import { altitudo, Colors, latitudo } from '@/constants/Constants';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
-SplashScreen.preventAutoHideAsync();
+void SplashScreen.preventAutoHideAsync().catch(() => {});
 
 export { ErrorBoundary } from 'expo-router';
-export const unstable_settings = { initialRouteName: '/', };
+export const unstable_settings = { initialRouteName: 'index' };
 
 
 export default function RootLayout() {
@@ -19,9 +19,18 @@ export default function RootLayout() {
     'mon-sb': require('@/assets/fonts/Montserrat-SemiBold.ttf'),
     'mon-b': require('@/assets/fonts/Montserrat-Bold.ttf'),
   });
-  useEffect(() => { if (fontError) throw fontError; }, [fontError]);
-  useEffect(() => { if (fontLoaded) { SplashScreen.hideAsync(); } }, [fontLoaded]);
-  if (!fontLoaded) {
+  // A missing font must never terminate the app or keep the splash visible.
+  const [timedOut, setTimedOut] = React.useState(false);
+  const ready = fontLoaded || !!fontError || timedOut;
+  useEffect(() => {
+    if (ready) {
+      void SplashScreen.hideAsync().catch(() => {});
+      return;
+    }
+    const timer = setTimeout(() => setTimedOut(true), 5000);
+    return () => clearTimeout(timer);
+  }, [ready]);
+  if (!ready) {
     return (
 
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', gap: altitudo(2), }}>

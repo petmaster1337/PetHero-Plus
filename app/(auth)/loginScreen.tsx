@@ -19,7 +19,19 @@ import { useAuth } from '@/providers/AuthProvider';
 import { getUserPets } from '@/services/pet.service';
 import { getHeroByUser } from '@/services/hero.service';
 import { Brand, offerings, palette as c, ui as s } from '@/components/CareBrand';
-import SocialLogin from '@/components/SocialLogin';
+// Don't initialize native identity SDKs for a build without a configured provider.
+const socialEnabled = Platform.OS === 'ios'
+  ? process.env.EXPO_PUBLIC_APPLE_LOGIN === 'true'
+  : !!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID;
+const SocialLogin: typeof import('@/components/SocialLogin').default | null =
+  socialEnabled ? require('@/components/SocialLogin').default : null;
+
+function signalTestLaunch() {
+  if (process.env.EXPO_PUBLIC_CI_LAUNCH_PROBE === '1') {
+    const fs: typeof import('expo-file-system/legacy') = require('expo-file-system/legacy');
+    void fs.writeAsStringAsync(fs.documentDirectory + 'pethero-login-ready', 'ready');
+  }
+}
 
 export default function LoginScreen() {
   const [email, setEmail] = useState('');
@@ -111,6 +123,7 @@ export default function LoginScreen() {
             </Text>
             <Text style={s.body}>Browse local caregivers without an account or location access.</Text>
             <Pressable
+              onLayout={signalTestLaunch}
               accessibilityRole="button"
               disabled={loading}
               style={[s.pill, { alignSelf: 'flex-start', backgroundColor: c.orange }]}
@@ -158,7 +171,7 @@ export default function LoginScreen() {
             <Pressable accessibilityRole="button" style={s.pill} disabled={loading} onPress={submit}>
               {loading ? <ActivityIndicator color="white" /> : <Text style={s.cta}>Sign in</Text>}
             </Pressable>
-            <SocialLogin finish={finish} disabled={loading} setBusy={setLoading} />
+            {SocialLogin && <SocialLogin finish={finish} disabled={loading} setBusy={setLoading} />}
             <Pressable style={s.center} onPress={() => router.push('/(auth)/updatePassword')}>
               <Text style={s.link}>Forgot password?</Text>
             </Pressable>

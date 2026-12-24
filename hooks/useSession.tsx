@@ -13,11 +13,13 @@ export const useSession = () => {
   const [restoring, setRestoring] = useState(true);
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
     const restore = async () => {
       try {
         const storedToken = await AsyncStorage.getItem('token');
         if (!storedToken) return;
-        const checked=await fetch(API_ROOT_URL+'auth/me',{headers:{Authorization:'Bearer '+storedToken}});
+        const checked=await fetch(API_ROOT_URL+'auth/me',{signal:controller.signal, headers:{Authorization:'Bearer '+storedToken}});
         if(!checked.ok){
           if(checked.status===401)await AsyncStorage.multiRemove(['user','token','pets']);
           return;
@@ -38,11 +40,12 @@ export const useSession = () => {
       } catch {
         console.warn('Unable to restore session');
       } finally {
+        clearTimeout(timer);
         if (active) setRestoring(false);
       }
     };
     restore();
-    return () => { active = false; };
+    return () => { active = false; clearTimeout(timer); controller.abort(); };
   }, []);
 
   const updateSession = (userData: any) => {
