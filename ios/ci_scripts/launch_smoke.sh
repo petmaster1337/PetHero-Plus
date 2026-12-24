@@ -23,9 +23,9 @@ if ! EXPO_PUBLIC_CI_LAUNCH_PROBE=1 xcodebuild -workspace pethero.xcworkspace \
     -scheme pethero -configuration Release -destination "platform=iOS Simulator,id=$sim" \
     -derivedDataPath "$work/DerivedData" CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=YES \
     EXPO_PUBLIC_CI_LAUNCH_PROBE=1 build > "$work/build.log" 2>&1; then
-  echo 'PET_HERO_SMOKE SKIPPED: simulator compilation unavailable'
+  echo 'PET_HERO_SMOKE FAILED: simulator compilation failed'
   grep -m 3 'error:' "$work/build.log" | cut -c1-240 || true
-  exit 0
+  exit 1
 fi
 app="$work/DerivedData/Build/Products/Release-iphonesimulator/pethero.app"
 id=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")

@@ -1,3 +1,5 @@
+import UIKit
+import UserNotifications
 import Expo
 import React
 import ReactAppDependencyProvider
@@ -14,7 +16,9 @@ private func launchTrace(_ value: String) {
 
 @UIApplicationMain
 public class AppDelegate: ExpoAppDelegate {
+  // Expo SDK 54 still looks up the active window on the application delegate.
   var window: UIWindow?
+  var startupOptions: [UIApplication.LaunchOptionsKey: Any]?
 
   var reactNativeDelegate: ExpoReactNativeFactoryDelegate?
   var reactNativeFactory: RCTReactNativeFactory?
@@ -39,25 +43,8 @@ public class AppDelegate: ExpoAppDelegate {
     reactNativeFactory = factory
     bindReactNativeFactory(factory)
 
-#if os(iOS) || os(tvOS)
-    window = UIWindow(frame: UIScreen.main.bounds)
-    #if targetEnvironment(simulator)
-    launchTrace("starting React Native")
-    #endif
-    factory.startReactNative(
-      withModuleName: "main",
-      in: window,
-      launchOptions: launchOptions)
-#endif
-
-    #if targetEnvironment(simulator)
-    launchTrace("starting Expo")
-    #endif
-    let launched = super.application(application, didFinishLaunchingWithOptions: launchOptions)
-    #if targetEnvironment(simulator)
-    launchTrace("finished native setup")
-    #endif
-    return launched
+    startupOptions = launchOptions
+    return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
   // Linking API
@@ -77,6 +64,74 @@ public class AppDelegate: ExpoAppDelegate {
   ) -> Bool {
     let result = RCTLinkingManager.application(application, continue: userActivity, restorationHandler: restorationHandler)
     return super.application(application, continue: userActivity, restorationHandler: restorationHandler) || result
+  }
+}
+
+// UIKit creates the scene before React Native mounts its view. The app has
+// one window, with its factory and React Native delegate owned by AppDelegate.
+final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
+  var window: UIWindow?
+  private var app: AppDelegate? { UIApplication.shared.delegate as? AppDelegate }
+
+  func scene(
+    _ scene: UIScene,
+    willConnectTo session: UISceneSession,
+    options connectionOptions: UIScene.ConnectionOptions
+  ) {
+    guard let scene = scene as? UIWindowScene,
+          let app = app, let factory = app.reactNativeFactory else { return }
+
+    let newWindow = UIWindow(windowScene: scene)
+    window = newWindow
+    app.window = newWindow
+    var options = app.startupOptions ?? [:]
+    app.startupOptions = nil
+    if let url = connectionOptions.urlContexts.first?.url ??
+      connectionOptions.userActivities.compactMap({ $0.webpageURL }).first {
+      options[.url] = url
+    }
+    if let response = connectionOptions.notificationResponse {
+      options[.remoteNotification] = response.notification.request.content.userInfo
+    }
+    #if targetEnvironment(simulator)
+    launchTrace("launching React Native in scene")
+    #endif
+    factory.startReactNative(withModuleName: "main", in: newWindow, launchOptions: options)
+  }
+
+  func scene(_ scene: UIScene, openURLContexts contexts: Set<UIOpenURLContext>) {
+    for context in contexts {
+      var options: [UIApplication.OpenURLOptionsKey: Any] = [
+        .openInPlace: context.options.openInPlace
+      ]
+      if let source = context.options.sourceApplication { options[.sourceApplication] = source }
+      _ = app?.application(UIApplication.shared, open: context.url, options: options)
+    }
+  }
+
+  func scene(_ scene: UIScene, continue userActivity: NSUserActivity) {
+    _ = app?.application(UIApplication.shared, continue: userActivity, restorationHandler: { _ in })
+  }
+
+  func sceneDidBecomeActive(_ scene: UIScene) {
+    app?.applicationDidBecomeActive(UIApplication.shared)
+  }
+
+  func sceneWillResignActive(_ scene: UIScene) {
+    app?.applicationWillResignActive(UIApplication.shared)
+  }
+
+  func sceneWillEnterForeground(_ scene: UIScene) {
+    app?.applicationWillEnterForeground(UIApplication.shared)
+  }
+
+  func sceneDidEnterBackground(_ scene: UIScene) {
+    app?.applicationDidEnterBackground(UIApplication.shared)
+  }
+
+  func sceneDidDisconnect(_ scene: UIScene) {
+    if app?.window === window { app?.window = nil }
+    window = nil
   }
 }
 

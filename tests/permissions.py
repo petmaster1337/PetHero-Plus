@@ -17,3 +17,13 @@ print('PASS Android location declarations in manifest and Expo')
 plugin=next(x[1] for x in app['plugins'] if x[0]=='expo-location')
 assert all(plugin[k] is False for k in ['isIosBackgroundLocationEnabled','isAndroidBackgroundLocationEnabled','isAndroidForegroundServiceEnabled','locationAlwaysPermission','locationAlwaysAndWhenInUsePermission'])
 print('PASS Expo background flags disabled')
+manifest = ios['UIApplicationSceneManifest']
+assert manifest['UIApplicationSupportsMultipleScenes'] is False
+scene, = manifest['UISceneConfigurations']['UIWindowSceneSessionRoleApplication']
+assert scene['UISceneDelegateClassName'] == '$(PRODUCT_MODULE_NAME).SceneDelegate'
+delegate = Path('ios/pethero/AppDelegate.swift').read_text()
+assert 'class SceneDelegate: UIResponder, UIWindowSceneDelegate' in delegate
+assert 'UIWindow(windowScene:' in delegate and 'UIWindow(frame:' not in delegate
+assert delegate.count('factory.startReactNative(') == 1
+assert 'openURLContexts' in delegate and 'continue userActivity:' in delegate
+print('PASS iOS window scene manifest, main window and link handlers')

@@ -40,6 +40,7 @@ printf 'export NODE_BINARY="%s"\nexport PATH="%s:$PATH"\n' "$NODE_BINARY" "$dir/
 pod install
 test -s "Pods/Target Support Files/Pods-pethero/Pods-pethero.release.xcconfig"
 node ../tests/startup.cjs
+(cd .. && python3 tests/permissions.py)
 if [[ "${CI_WORKFLOW:-}" == "PetHeroPlus Launch TestFlight" || "${CI_BRANCH:-}" == "release/services-20261223" ]]; then
   bash ci_scripts/launch_smoke.sh
 fi
