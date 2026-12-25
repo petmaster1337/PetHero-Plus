@@ -49,7 +49,11 @@ for key in EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID; do
   fi
 done
 printf 'EXPO_PUBLIC_APPLE_LOGIN=%s\n' "$EXPO_PUBLIC_APPLE_LOGIN" >> ../.env.local
-if [[ "${CI_WORKFLOW:-}" == "PetHeroPlus Launch TestFlight" && "${CI_BRANCH:-}" == "release/services-20261223" ]]; then
+if [[ "${CI_BRANCH:-}" == "release/studio-v2-internal-20261225" || "${CI_WORKFLOW:-}" == "PetHeroPlus Launch TestFlight" ]]; then
+  echo 'export EXPO_PUBLIC_STUDIO_V2=local' >> .xcode.env.local
+  echo 'EXPO_PUBLIC_STUDIO_V2=local' >> ../.env.local
+  echo 'export EXPO_PUBLIC_STUDIO_MODE=test' >> .xcode.env.local
+  echo 'EXPO_PUBLIC_STUDIO_MODE=test' >> ../.env.local
   echo 'export EXPO_PUBLIC_BOOKING_DEMO=1' >> .xcode.env.local
   echo 'EXPO_PUBLIC_BOOKING_DEMO=1' >> ../.env.local
   echo 'PetHero internal booking preview enabled'
@@ -57,7 +61,8 @@ fi
 pod install
 test -s "Pods/Target Support Files/Pods-pethero/Pods-pethero.release.xcconfig"
 node ../tests/startup.cjs
+(cd .. && node tests/studio.cjs && node tests/studio-vault.cjs)
 (cd .. && python3 tests/permissions.py)
-if [[ "${CI_WORKFLOW:-}" == "PetHeroPlus Launch TestFlight" || "${CI_BRANCH:-}" == "release/services-20261223" ]]; then
+if [[ "${CI_WORKFLOW:-}" == "PetHeroPlus Launch TestFlight" || "${CI_BRANCH:-}" == "release/studio-v2-internal-20261225" ]]; then
   bash ci_scripts/launch_smoke.sh
 fi

@@ -1,3 +1,6 @@
+import { StudioTrial } from './StudioTrial';
+import { StudioCheckout, sandbox, localTrial } from './StudioCheckout';
+import { fresh, persist, restore, adopt, forget, Bag } from '@/services/studioVault';
 import React, { useEffect, useRef, useState } from 'react';
 import {
   AccessibilityInfo,
@@ -118,14 +121,80 @@ function initial(product: Product): Line {
 }
 export default function Studio() {
   const { user, token } = useAuth();
-  return <Boutique key={user?._id || 'guest'} token={user?._id ? token : ''} />;
+  return (
+    <Boutique
+      scope={user?._id ? 'user-' + user._id : 'guest'}
+      key={user?._id || 'guest'}
+      token={user?._id ? token : ''}
+    />
+  );
 }
-function Boutique({ token }: { token: string }) {
+function Boutique({ token, scope }: { token: string; scope: string }) {
   const router = useRouter();
   const [step, go] = useState<Step>('shop');
   const [draft, edit] = useState<Line>(initial('mini'));
   const [index, setIndex] = useState(-1);
-  const [bag, update] = useState<Line[]>([]);
+  const [snapshot, setSnapshot] = useState<Bag>(() => fresh());
+  const bag = snapshot.lines;
+  const [hydrated, setHydrated] = useState(!sandbox);
+  const [guest, setGuest] = useState<Bag | null>(null);
+  const [vaultError, setVaultError] = useState('');
+  useEffect(() => {
+    if (!sandbox) return;
+    let open = true;
+    const resume = async () => {
+      const mine = await restore(scope);
+      const other = scope !== 'guest' ? await restore('guest') : null;
+      if (!open) return;
+      setSnapshot(mine);
+      setGuest(other?.lines.length ? other : null);
+      setHydrated(true);
+    };
+    const report = () => {
+      if (open) setVaultError('Could not open your private bag. Please reopen Studio.');
+    };
+    const sub = AppState.addEventListener('change', (x) => {
+      if (x === 'active') resume().catch(report);
+    });
+    const interval = setInterval(() => {
+      if (open && AppState.currentState === 'active') resume().catch(report);
+    }, 3600000);
+    resume().catch(report);
+    return () => {
+      open = false;
+      clearInterval(interval);
+      sub.remove();
+    };
+  }, [scope]);
+  async function useGuest(importBag: boolean) {
+    if (!guest) return;
+    setBusy(true);
+    try {
+      if (importBag) setSnapshot(await adopt(scope, guest.id));
+      else await forget('guest');
+      setGuest(null);
+      go('bag');
+    } catch {
+      Alert.alert(
+        'Could not import',
+        'Keep up to four designs across both bags. Your guest bag is still on this device.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  function renewBag() {
+    setBusy(false);
+    change([...snapshot.lines]);
+    go('bag');
+  }
+  function clearPaid(key: string) {
+    if (snapshot.id === key) {
+      setBusy(false);
+      change([]);
+      go('orders');
+    }
+  }
   const [featured, feature] = useState<Product>('mini');
   const focus = catalog[featured];
   const count = countPieces(bag);
@@ -180,19 +249,19 @@ function Boutique({ token }: { token: string }) {
   useFocusEffect(
     React.useCallback(() => {
       const entry = BackHandler.addEventListener('hardwareBackPress', () => {
-        if (reading || lock.current) return true;
+        if (busy || reading || lock.current) return true;
         if (step === 'shop') return false;
         back();
         return true;
       });
       return () => entry.remove();
-    }, [step, index, reading]),
+    }, [step, index, reading, busy]),
   );
   useEffect(() => {
     let cancelled = false;
     active.current = true;
     enable(false);
-    if (token)
+    if (token && !sandbox)
       studio('status', token)
         .then((v) => {
           if (!cancelled) enable(v.mode === mode);
@@ -239,7 +308,7 @@ function Boutique({ token }: { token: string }) {
     }
   }
   useEffect(() => {
-    if (step !== 'orders') return;
+    if (sandbox || step !== 'orders') return;
     refresh();
     const sub = AppState.addEventListener('change', (state) => {
       if (state === 'active') refresh();
@@ -248,7 +317,14 @@ function Boutique({ token }: { token: string }) {
   }, [step, token, ready]);
   function change(next: Line[]) {
     undo(null);
-    update(next);
+    const nextBag = fresh(next, snapshot.imports);
+    setSnapshot(nextBag);
+    if (sandbox)
+      void persist(scope, nextBag)
+        .then(() => setVaultError(''))
+        .catch(() =>
+          setVaultError('Save failed. Keep Studio open and try again before signing in.'),
+        );
     request.current = '';
     agree(false);
   }
@@ -269,13 +345,21 @@ function Boutique({ token }: { token: string }) {
       });
       if (result.canceled) return;
       const img = result.assets[0];
-      const edge = Math.min(1800, Math.max(img.width, img.height));
+      const edge = Math.min(
+        localTrial ? 1440 : sandbox ? 3000 : 1800,
+        Math.max(img.width, img.height),
+      );
       const out = await manipulateAsync(
         img.uri,
         [{ resize: img.width >= img.height ? { width: edge } : { height: edge } }],
-        { compress: 0.84, format: SaveFormat.JPEG, base64: true },
+        {
+          compress: localTrial ? 0.82 : sandbox ? 0.92 : 0.84,
+          format: SaveFormat.JPEG,
+          base64: true,
+        },
       );
-      if (!out.base64 || out.base64.length > 2800000) throw Error();
+      if (!out.base64 || out.base64.length > (localTrial ? 2200000 : sandbox ? 6000000 : 2800000))
+        throw Error();
       const photo = out.base64;
       if (active.current) edit((prev) => ({ ...prev, photo }));
     } catch {
@@ -306,11 +390,31 @@ function Boutique({ token }: { token: string }) {
       if (active.current) setBusy(false);
     }
   }
+  if (!hydrated)
+    return (
+      <SafeAreaView style={s.screen}>
+        <View style={s.page}>
+          {vaultError ? (
+            <>
+              <Text style={s.body}>{vaultError}</Text>
+              <Link label="Return" run={home} />
+            </>
+          ) : (
+            <ActivityIndicator />
+          )}
+        </View>
+      </SafeAreaView>
+    );
   return (
     <SafeAreaView edges={['top']} style={s.screen}>
       <View style={[s.page, s.between, { paddingBottom: 8, paddingHorizontal: 15, paddingTop: 8 }]}>
         <Button disabled={busy || reading} icon="chevron-left" label="Go back" run={back} />
-        <Pressable accessibilityRole="button" accessibilityLabel="PetHero home" onPress={home}>
+        <Pressable
+          accessibilityRole="button"
+          disabled={busy}
+          accessibilityLabel="PetHero home"
+          onPress={home}
+        >
           <Brand />
         </Pressable>
         <View>
@@ -351,6 +455,29 @@ function Boutique({ token }: { token: string }) {
         automaticallyAdjustKeyboardInsets
       >
         <Animated.View pointerEvents={busy ? 'none' : 'auto'} style={{ gap: 16, opacity: fade }}>
+          {!!vaultError && (
+            <Text accessibilityLiveRegion="polite" style={s.body}>
+              {vaultError}
+            </Text>
+          )}
+          {sandbox && !!token && !!guest && (
+            <View style={[s.card, { gap: 10 }]}>
+              <Text style={s.body}>
+                Bring {guest.lines.length} guest design(s) into this account? Photos stay on this
+                device in this preview.
+              </Text>
+              <Action label="Keep my guest designs" run={() => void useGuest(true)} />
+              <Link
+                label="Discard guest bag"
+                run={() =>
+                  Alert.alert('Delete guest designs?', undefined, [
+                    { text: 'Keep' },
+                    { text: 'Delete', style: 'destructive', onPress: () => void useGuest(false) },
+                  ])
+                }
+              />
+            </View>
+          )}
           {step === 'shop' && (
             <>
               <View style={[s.between, { flexWrap: 'wrap' }]}>
@@ -360,13 +487,17 @@ function Boutique({ token }: { token: string }) {
                 >
                   PetHero <Text style={s.italic}>Studio</Text>
                 </Text>
-                {!!token && ready && <Link label="Orders" run={() => go('orders')} />}
+                {(localTrial || (!!token && (sandbox || ready))) && (
+                  <Link label={localTrial ? 'Test orders' : 'Orders'} run={() => go('orders')} />
+                )}
               </View>
               <View style={{ gap: 7 }}>
                 <Text style={[s.body, { fontSize: 15 }]}>
-                  {live
-                    ? 'Turn a favorite photo into a keepsake.'
-                    : 'Preview a design with your pet’s photo.'}
+                  {localTrial
+                    ? 'Studio V2 · Design, simulate checkout and track a sample order.'
+                    : live
+                      ? 'Turn a favorite photo into a keepsake.'
+                      : 'Preview a design with your pet’s photo.'}
                 </Text>
                 <View
                   style={{
@@ -599,9 +730,11 @@ function Boutique({ token }: { token: string }) {
                 </Text>
               </Pressable>
               <Text style={[s.body, { fontSize: 14 }]}>
-                {token && ready
-                  ? 'Photos stay on this device until you agree to share them at checkout.'
-                  : 'This preview stays on your device. Leaving the store may clear your designs.'}{' '}
+                {sandbox
+                  ? 'Your bag stays encrypted on this device for 72 hours. Test images only.'
+                  : token && ready
+                    ? 'Photos stay on this device until you agree to share them at checkout.'
+                    : 'This preview stays on your device. Leaving the store may clear your designs.'}{' '}
                 The finished piece may vary from the example.
               </Text>
               <Action
@@ -710,89 +843,130 @@ function Boutique({ token }: { token: string }) {
                       </View>
                     </View>
                   ))}
-                  <View style={[s.between, { flexWrap: 'wrap' }]}>
-                    <Text style={s.body}>
-                      {count} {count === 1 ? 'piece' : 'pieces'}
-                    </Text>
-                    <Text style={s.body}>{money(total(bag) - shipping)}</Text>
-                  </View>
-                  <View style={[s.between, { flexWrap: 'wrap' }]}>
-                    <Text style={s.body}>US shipping{live ? '' : ' estimate'}</Text>
-                    <Text style={s.body}>{money(shipping)}</Text>
-                  </View>
-                  <View style={[s.between, { flexWrap: 'wrap' }]}>
-                    <Text style={s.subtitle}>Before tax</Text>
-                    <Text style={s.subtitle}>{money(total(bag))}</Text>
-                  </View>
-                  {!live && <Text style={s.body}>Test order only. No charge or shipment.</Text>}
-                  {token && ready ? (
+                  {localTrial ? (
                     <>
-                      <Text style={s.body}>
-                        Enter a US shipping address in Stripe Checkout. Pay by card or{' '}
-                        {Platform.OS === 'ios' ? 'Apple Pay' : 'Google Pay'} when available.
-                      </Text>
-                      <Pressable
-                        accessibilityRole="checkbox"
-                        accessibilityState={{ checked: consent }}
-                        onPress={() => agree(!consent)}
-                        style={s.row}
-                      >
-                        <Feather
-                          name={consent ? 'check-square' : 'square'}
-                          color={c.accent}
-                          size={24}
-                        />
-                        <Text style={[s.body, { flex: 1, fontSize: 14 }]}>
-                          I have permission to share these photos with PetHero to personalize this
-                          order.
-                        </Text>
-                      </Pressable>
-                      <Action
-                        label={
-                          busy
-                            ? 'Opening Stripe…'
-                            : live
-                              ? 'Continue to checkout'
-                              : 'Continue to test checkout'
-                        }
-                        run={pay}
-                        disabled={!consent || busy}
+                      <StudioTrial
+                        key={snapshot.id}
+                        scope={scope}
+                        bag={snapshot}
+                        done={() => {
+                          setBusy(false);
+                          void restore(scope)
+                            .then(setSnapshot)
+                            .catch(() => setVaultError('Reopen your bag to refresh it.'));
+                          go('orders');
+                        }}
+                        lock={setBusy}
+                        shop={() => go('shop')}
                       />
+                      {!token && <Link label="Sign in to keep these designs" run={home} />}
                     </>
+                  ) : sandbox ? (
+                    token ? (
+                      <StudioCheckout
+                        key={snapshot.id}
+                        token={token}
+                        bag={snapshot}
+                        renew={renewBag}
+                        paid={clearPaid}
+                        lock={setBusy}
+                      />
+                    ) : (
+                      <View style={[s.card, { gap: 12 }]}>
+                        <Text style={s.body}>
+                          Your bag is saved for 72 hours. Sign in and reopen Studio to bring your
+                          designs with you.
+                        </Text>
+                        <Action disabled={!!vaultError} label="Sign in to continue" run={home} />
+                      </View>
+                    )
                   ) : (
-                    <View style={s.card}>
-                      {BOOKING_DEMO && !live ? (
+                    <>
+                      <View style={[s.between, { flexWrap: 'wrap' }]}>
+                        <Text style={s.body}>
+                          {count} {count === 1 ? 'piece' : 'pieces'}
+                        </Text>
+                        <Text style={s.body}>{money(total(bag) - shipping)}</Text>
+                      </View>
+                      <View style={[s.between, { flexWrap: 'wrap' }]}>
+                        <Text style={s.body}>US shipping{live ? '' : ' estimate'}</Text>
+                        <Text style={s.body}>{money(shipping)}</Text>
+                      </View>
+                      <View style={[s.between, { flexWrap: 'wrap' }]}>
+                        <Text style={s.subtitle}>Before tax</Text>
+                        <Text style={s.subtitle}>{money(total(bag))}</Text>
+                      </View>
+                      {!live && <Text style={s.body}>Test order only. No charge or shipment.</Text>}
+                      {token && ready ? (
                         <>
                           <Text style={s.body}>
-                            Preview your designs and estimated total. No payment or address
-                            required.
+                            Enter a US shipping address in Stripe Checkout. Pay by card or{' '}
+                            {Platform.OS === 'ios' ? 'Apple Pay' : 'Google Pay'} when available.
                           </Text>
-                          <Action label="Review designs" run={() => go('review')} />
+                          <Pressable
+                            accessibilityRole="checkbox"
+                            accessibilityState={{ checked: consent }}
+                            onPress={() => agree(!consent)}
+                            style={s.row}
+                          >
+                            <Feather
+                              name={consent ? 'check-square' : 'square'}
+                              color={c.accent}
+                              size={24}
+                            />
+                            <Text style={[s.body, { flex: 1, fontSize: 14 }]}>
+                              I have permission to share these photos with PetHero to personalize
+                              this order.
+                            </Text>
+                          </Pressable>
+                          <Action
+                            label={
+                              busy
+                                ? 'Opening Stripe…'
+                                : live
+                                  ? 'Continue to checkout'
+                                  : 'Continue to test checkout'
+                            }
+                            run={pay}
+                            disabled={!consent || busy}
+                          />
                         </>
                       ) : (
-                        <Text style={s.body}>
-                          {token
-                            ? 'Checkout is unavailable. Please try again later.'
-                            : 'Sign in before customizing to check out. Guest designs will be cleared.'}
-                        </Text>
+                        <View style={s.card}>
+                          {BOOKING_DEMO && !live ? (
+                            <>
+                              <Text style={s.body}>
+                                Preview your designs and estimated total. No payment or address
+                                required.
+                              </Text>
+                              <Action label="Review designs" run={() => go('review')} />
+                            </>
+                          ) : (
+                            <Text style={s.body}>
+                              {token
+                                ? 'Checkout is unavailable. Please try again later.'
+                                : 'Sign in before customizing to check out. Guest designs will be cleared.'}
+                            </Text>
+                          )}
+                          {token ? (
+                            <Link
+                              label="Check availability"
+                              run={async () => {
+                                try {
+                                  if ((await studio('status', token)).mode === mode)
+                                    return enable(true);
+                                } catch {}
+                                Alert.alert('Checkout is still unavailable');
+                              }}
+                            />
+                          ) : (
+                            !BOOKING_DEMO && <Link label="Return to sign in" run={home} />
+                          )}
+                        </View>
                       )}
-                      {token ? (
-                        <Link
-                          label="Check availability"
-                          run={async () => {
-                            try {
-                              if ((await studio('status', token)).mode === mode)
-                                return enable(true);
-                            } catch {}
-                            Alert.alert('Checkout is still unavailable');
-                          }}
-                        />
-                      ) : (
-                        !BOOKING_DEMO && <Link label="Return to sign in" run={home} />
-                      )}
-                    </View>
+                      {!!token && ready && <Link label="View orders" run={() => go('orders')} />}
+                    </>
                   )}
-                  {!!token && ready && <Link label="View orders" run={() => go('orders')} />}
                 </>
               )}
               <Link label="Continue shopping" run={() => go('shop')} />
@@ -851,7 +1025,28 @@ function Boutique({ token }: { token: string }) {
               <Action label="Back to bag" run={() => go('bag')} />
             </>
           )}
-          {step === 'orders' && !!token && ready && (
+          {step === 'orders' && localTrial && (
+            <StudioTrial
+              key="history"
+              scope={scope}
+              bag={snapshot}
+              history
+              done={() => go('orders')}
+              lock={setBusy}
+              shop={() => go('shop')}
+            />
+          )}
+          {step === 'orders' && !localTrial && sandbox && !!token && (
+            <StudioCheckout
+              history
+              token={token}
+              bag={snapshot}
+              renew={renewBag}
+              paid={clearPaid}
+              lock={setBusy}
+            />
+          )}
+          {step === 'orders' && !sandbox && !!token && ready && (
             <>
               <Text style={s.title}>
                 Studio <Text style={s.italic}>orders.</Text>
