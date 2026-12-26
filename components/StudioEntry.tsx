@@ -12,7 +12,7 @@ export default function StudioEntry({ guest = false }: { guest?: boolean }) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel="Shop PetHero Studio. Personalized miniatures, lights and tees"
+      accessibilityLabel="Shop PetHero Studio. Featuring Björn. Personalized miniatures, lights and tees"
       onPress={() => (guest ? router.push('/(auth)/studio') : router.navigate('/(tabs)/petStore'))}
       style={({ pressed }) => [
         s.row,
@@ -28,9 +28,9 @@ export default function StudioEntry({ guest = false }: { guest?: boolean }) {
       ]}
     >
       <Image
-        source={require('@/assets/studio/mini.webp')}
+        source={require('@/assets/studio/bjorn.webp')}
         contentFit="cover"
-        style={{ height: 62, width: 64, borderRadius: 14 }}
+        style={{ height: 62, width: 62, borderRadius: 31 }}
       />
       <View style={{ flex: 1, gap: 4 }}>
         <Text style={[s.subtitle, { fontSize: 21 }]}>

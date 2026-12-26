@@ -537,7 +537,10 @@ function Boutique({ token, scope }: { token: string; scope: string }) {
               </View>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={'Customize ' + focus.title + ', ' + money(focus.variants[0][1])}
+                accessibilityLabel={
+                  (featured === 'mini' ? 'Björn and his figurine. ' : '') +
+                  'Customize ' + focus.title + ', ' + money(focus.variants[0][1])
+                }
                 onPress={() => choose(featured)}
                 style={({ pressed }) => ({
                   overflow: 'hidden',
@@ -546,14 +549,35 @@ function Boutique({ token, scope }: { token: string; scope: string }) {
                   backgroundColor: c.cream,
                 })}
               >
-                <Image
-                  source={images[featured]}
-                  style={{ width: '100%', aspectRatio: featured === 'mini' ? 1.42 : 1.18 }}
-                  contentFit="cover"
-                  accessibilityLabel={focus.title + ' design example'}
-                />
+                <View>
+                  <Image
+                    source={images[featured]}
+                    style={{ width: '100%', aspectRatio: featured === 'mini' ? 1.42 : 1.18 }}
+                    contentFit="cover"
+                    accessibilityLabel={focus.title + ' design example'}
+                  />
+                  {featured === 'mini' && (
+                    <Image
+                      source={require('@/assets/studio/bjorn.webp')}
+                      accessibilityLabel="Björn, the golden retriever"
+                      style={{
+                        position: 'absolute',
+                        top: 14,
+                        left: 14,
+                        width: '21%',
+                        maxWidth: 88,
+                        aspectRatio: 1,
+                        borderRadius: 44,
+                        borderWidth: 2,
+                        borderColor: 'white',
+                      }}
+                    />
+                  )}
+                </View>
                 <View style={{ padding: 17, gap: 9 }}>
-                  <Text style={s.label}>{focus.tag}</Text>
+                  <Text style={s.label}>
+                    {featured === 'mini' ? '3D figurine · Featuring Björn' : focus.tag}
+                  </Text>
                   <View style={[s.between, { flexWrap: 'wrap' }]}>
                     <Text style={s.subtitle}>{focus.title}</Text>
                     <Text style={s.link}>
